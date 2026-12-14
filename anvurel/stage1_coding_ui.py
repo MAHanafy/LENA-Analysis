@@ -1,0 +1,314 @@
+"""Stage 1 coding tab: roster coder ID, block-first listening, blind or assisted form, review queues."""
+import tkinter as tk
+from tkinter import ttk
+
+import blocks
+import stage1_labels as labels
+
+SHOW = ('To code', 'Started', 'Done', 'All')
+
+
+class Stage1CodingMixin:
+    def init_stage1_coding(self):
+        self.coding_coder = tk.StringVar(value='')
+        self.coding_show = tk.StringVar(value=SHOW[0])
+        self.coding_family = tk.StringVar(value='All')
+        self.coding_status = tk.StringVar(value='Open a Stage 1 project on the Stage 1 blocks tab, then choose your coder ID.')
+        self.coding_info = tk.StringVar(value='')
+        self.coding_vars = {key: tk.StringVar(value='') for key in labels.FIELDS if key != 'boundary_reasons'}
+        self.coding_reasons = {r: tk.BooleanVar(value=False) for r in labels.BOUNDARY_REASONS}
+        self.coding_rows, self.coding_block, self.coding_items, self.coding_targets = [], None, [], []
+        self.coding_played = set()
+        self.coding_predictions = {}
+        self.coding_widgets = []
+        self.coding_timer = labels.Timer()
+
+    def make_stage1_coding(self):
+        page = self.coding_tab
+        top = ttk.Frame(page); top.pack(fill='x')
+        ttk.Label(top, text='Coder ID').pack(side='left', padx=(0, 4))
+        self.coding_coder_box = ttk.Combobox(top, textvariable=self.coding_coder, values=(), state='readonly', width=8)
+        self.coding_coder_box.pack(side='left', padx=(0, 12))
+        self.coding_coder_box.bind('<<ComboboxSelected>>', lambda e: self.coding_refresh())
+        ttk.Label(top, text='Show').pack(side='left', padx=(0, 4))
+        show = ttk.Combobox(top, textvariable=self.coding_show, values=SHOW, state='readonly', width=9)
+        show.pack(side='left', padx=(0, 12)); show.bind('<<ComboboxSelected>>', lambda e: self.coding_refresh())
+        ttk.Label(top, text='Family').pack(side='left', padx=(0, 4))
+        self.coding_family_box = ttk.Combobox(top, textvariable=self.coding_family, values=('All',), state='readonly', width=9)
+        self.coding_family_box.pack(side='left', padx=(0, 12))
+        self.coding_family_box.bind('<<ComboboxSelected>>', lambda e: self.coding_refresh())
+        ttk.Button(top, text='Review queues', command=self.coding_queues).pack(side='left', padx=(0, 12))
+        ttk.Label(top, textvariable=self.coding_status, wraplength=700).pack(side='left')
+        lists = ttk.Frame(page); lists.pack(fill='both', expand=True, pady=4)
+        self.coding_tree = self._stage1_table(lists, ('family', 'split', 'block', 'mode', 'targets', 'coded'),
+            ('Family', 'Split', 'Block', 'Mode', 'Targets', 'Coded'), (60, 62, 210, 70, 55, 60), side='left')
+        self.coding_tree.bind('<<TreeviewSelect>>', self.coding_select_block)
+        self.coding_target_tree = self._stage1_table(lists, ('target', 'start', 'end', 'length', 'lena', 'suggestion', 'status'),
+            ('Target', 'Start s', 'End s', 'Length s', 'LENA', 'Suggested', 'Status'), (50, 80, 80, 60, 50, 80, 70), side='right')
+        self.coding_target_tree.bind('<<TreeviewSelect>>', self.coding_select_target)
+        self.coding_canvas = tk.Canvas(page, height=70, background='#f3f5f7', highlightthickness=0)
+        self.coding_canvas.pack(fill='x', pady=3)
+        self.coding_canvas.bind('<Configure>', lambda e: self.coding_draw())
+        ttk.Label(page, textvariable=self.coding_info, wraplength=1150).pack(anchor='w')
+        sound = ttk.Frame(page); sound.pack(fill='x', pady=3)
+        for text, command in (('Play whole block', self.coding_play_block), ('Play target', self.coding_play_target),
+                              ('Play target with context', lambda: self.coding_play_target(context=True)), ('Stop', self.stop_audio)):
+            ttk.Button(sound, text=text, command=command).pack(side='left', padx=(0, 6))
+        form = ttk.Frame(page); form.pack(fill='x')
+        def radios(row, title, key, values, reason_key=None):
+            ttk.Label(form, text=title).grid(row=row, column=0, sticky='w', padx=(0, 6), pady=2)
+            box = ttk.Frame(form); box.grid(row=row, column=1, sticky='w')
+            for value in values:
+                b = tk.Radiobutton(box, text=value, variable=self.coding_vars[key], value=value, indicatoron=False,
+                                   padx=8, pady=3, selectcolor='#dcecf5', relief='groove', borderwidth=1)
+                b.pack(side='left', padx=2); self.coding_widgets.append(b)
+            if reason_key:
+                ttk.Label(box, text='Junk reason').pack(side='left', padx=(12, 4))
+                c = ttk.Combobox(box, textvariable=self.coding_vars[reason_key], values=('',) + labels.JUNK_REASONS,
+                                 state='readonly', width=18)
+                c.pack(side='left'); self.coding_widgets.append(c)
+        radios(0, 'Speaker', 'speaker', labels.SPEAKER, 'speaker_junk_reason')
+        radios(1, 'Register', 'register', labels.REGISTER, 'register_junk_reason')
+        radios(2, 'Addressee', 'addressee', labels.ADDRESSEE)
+        radios(3, 'Boundary', 'boundary', labels.BOUNDARY)
+        ttk.Label(form, text='Boundary reasons').grid(row=4, column=0, sticky='w', padx=(0, 6), pady=2)
+        box = ttk.Frame(form); box.grid(row=4, column=1, sticky='w')
+        for reason in labels.BOUNDARY_REASONS:
+            c = ttk.Checkbutton(box, text=reason.replace('_', ' '), variable=self.coding_reasons[reason])
+            c.pack(side='left', padx=2); self.coding_widgets.append(c)
+        radios(5, 'Confidentiality', 'confidentiality', labels.CONFIDENTIALITY)
+        ttk.Label(form, text='Notes').grid(row=6, column=0, sticky='w', padx=(0, 6), pady=2)
+        notes = ttk.Entry(form, textvariable=self.coding_vars['notes'], width=90)
+        notes.grid(row=6, column=1, sticky='w'); self.coding_widgets.append(notes)
+        submit = ttk.Button(page, text='Submit and next target', command=self.coding_submit)
+        submit.pack(anchor='w', pady=4); self.coding_widgets.append(submit)
+        ttk.Label(page, text='Play the whole block first; the form unlocks after that. Addressee is required for gold-standard blocks. '
+                  'Do not write sensitive details in notes. Blind blocks show no LENA label or suggestion until you submit.',
+                  wraplength=1150).pack(anchor='w')
+        self.coding_lock(True)
+
+    # State
+
+    def coding_ready(self):
+        if self.stage1_project is None or self.stage1_meta is None:
+            raise ValueError('Open a Stage 1 project with a block index on the Stage 1 blocks tab first.')
+        if not self.coding_coder.get():
+            raise ValueError('Choose your coder ID first.')
+
+    def coding_lock(self, locked):
+        for widget in self.coding_widgets:
+            try:
+                widget.configure(state='disabled' if locked else ('readonly' if isinstance(widget, ttk.Combobox) else 'normal'))
+            except tk.TclError:
+                pass
+
+    def coding_on_project(self):
+        """Called when a Stage 1 project or index is (re)loaded."""
+        roster = tuple(self.stage1_settings['coders']) if self.stage1_settings else ()
+        self.coding_coder_box.configure(values=roster)
+        if self.coding_coder.get() not in roster:
+            self.coding_coder.set('')
+        families = sorted({r['family'] for r in self.stage1_rows})
+        self.coding_family_box.configure(values=('All',) + tuple(families))
+        self.coding_played = set()
+        self.coding_refresh()
+
+    def coding_records(self):
+        return labels.current(labels.read(self.stage1_project, self.coding_coder.get()))
+
+    def coding_refresh(self):
+        tree = self.coding_tree
+        tree.delete(*tree.get_children())
+        self.coding_target_tree.delete(*self.coding_target_tree.get_children())
+        self.coding_block, self.coding_items, self.coding_targets, self.coding_rows = None, [], [], []
+        self.coding_lock(True); self.coding_draw()
+        if self.stage1_meta is None or not self.coding_coder.get():
+            return
+        done = {}
+        for (block, _), r in self.coding_records().items():
+            done[block] = done.get(block, 0) + 1
+        show, family = self.coding_show.get(), self.coding_family.get()
+        for row in self.stage1_rows:
+            n = done.get(row['block_id'], 0)
+            state = 'Done' if n >= row['targets'] else 'Started' if n else 'To code'
+            if (show != 'All' and state != show and not (show == 'To code' and state == 'Started')) or \
+                    (family != 'All' and row['family'] != family):
+                continue
+            self.coding_rows.append(row)
+            tree.insert('', 'end', iid=str(len(self.coding_rows) - 1), values=(row['family'], row['split'], row['block_id'],
+                        labels.mode_for(row), row['targets'], f'{n} of {row["targets"]}'))
+        self.coding_status.set(f'{self.coding_coder.get()}: {len(self.coding_rows)} blocks listed.')
+
+    def coding_select_block(self, event=None):
+        if not self.coding_tree.selection():
+            return
+        def action():
+            self.stop_audio()
+            row = self.coding_rows[int(self.coding_tree.selection()[0])]
+            items = blocks.block_detail(row, self.stage1_settings)
+            self.coding_block, self.coding_items = row, items
+            self.coding_targets = [s for s in items if s['target']]
+            self.coding_predictions = labels.predictions(row)
+            if any(key[0] == row['block_id'] for key in self.coding_records()):
+                self.coding_played.add(row['block_id'])
+            self.coding_fill_targets()
+            first = next((str(i) for i, t in enumerate(self.coding_targets)
+                          if (row['block_id'], t['target_number']) not in self.coding_records()), '0' if self.coding_targets else None)
+            if first is not None:
+                self.coding_target_tree.selection_set(first)
+            self.coding_update_lock()
+        self.guard(action)
+
+    def coding_mode(self):
+        return labels.mode_for(self.coding_block)
+
+    def coding_fill_targets(self):
+        tree = self.coding_target_tree
+        selected = tree.selection()
+        tree.delete(*tree.get_children())
+        records = self.coding_records()
+        for i, t in enumerate(self.coding_targets):
+            done = (self.coding_block['block_id'], t['target_number']) in records
+            show = self.coding_mode() == 'assisted' or done
+            suggestion = labels.suggestion_for(t, self.coding_predictions)
+            tree.insert('', 'end', iid=str(i), values=(t['target_number'], f"{t['start']:.3f}", f"{t['end']:.3f}",
+                        f"{t['duration']:.3f}", t['speaker'] if show else 'hidden',
+                        suggestion['register'] if show else 'hidden', 'coded' if done else ''))
+        if selected and selected[0] in tree.get_children():
+            tree.selection_set(selected[0])
+
+    def coding_update_lock(self):
+        played = self.coding_block is not None and self.coding_block['block_id'] in self.coding_played
+        self.coding_lock(not (played and self.coding_target_tree.selection()))
+        row = self.coding_block
+        if row:
+            self.coding_info.set(f"{row['block_id']} | {row['split']} | {self.coding_mode()} mode | {row['targets']} targets | "
+                                 + ('form unlocked' if played else 'play the whole block to unlock the form'))
+        self.coding_draw()
+
+    def coding_target(self):
+        selection = self.coding_target_tree.selection()
+        if not self.coding_block or not selection:
+            raise ValueError('Select a block and a target first.')
+        return self.coding_targets[int(selection[0])]
+
+    def coding_select_target(self, event=None):
+        if not self.coding_target_tree.selection() or not self.coding_block:
+            return
+        t = self.coding_target()
+        record = self.coding_records().get((self.coding_block['block_id'], t['target_number']))
+        values = labels.blank()
+        if record:
+            values = {k: record[k] for k in labels.FIELDS}
+        elif self.coding_mode() == 'assisted':
+            suggestion = labels.suggestion_for(t, self.coding_predictions)
+            values['speaker'] = t['speaker']
+            if suggestion['register'] in labels.REGISTER:
+                values['register'] = suggestion['register']
+            if suggestion['addressee'] in labels.ADDRESSEE:
+                values['addressee'] = suggestion['addressee']
+        for key, var in self.coding_vars.items():
+            var.set(values[key])
+        for reason, var in self.coding_reasons.items():
+            var.set(reason in values['boundary_reasons'])
+        self.coding_timer.start()
+        self.coding_update_lock()
+
+    def coding_form(self):
+        values = {key: var.get() for key, var in self.coding_vars.items()}
+        values['boundary_reasons'] = [r for r in labels.BOUNDARY_REASONS if self.coding_reasons[r].get()]
+        return values
+
+    # Actions
+
+    def coding_play_block(self):
+        def action():
+            self.coding_ready()
+            if not self.coding_block:
+                raise ValueError('Select a block first.')
+            self.stage1_block = self.coding_block
+            self.stage1_play(self.coding_block['start_s'], self.coding_block['end_s'])
+            self.coding_played.add(self.coding_block['block_id'])
+            self.coding_update_lock()
+        self.guard(action)
+
+    def coding_play_target(self, context=False):
+        def action():
+            t = self.coding_target()
+            pad = self.stage1_settings['context_seconds'] if context else 0.
+            self.stage1_block = self.coding_block
+            self.stage1_play(t['start'] - pad, t['end'] + pad)
+        self.guard(action)
+
+    def coding_submit(self):
+        def action():
+            self.coding_ready()
+            row, t = self.coding_block, self.coding_target()
+            if row['block_id'] not in self.coding_played:
+                raise ValueError('Play the whole block before coding its targets.')
+            labels.submit(self.stage1_project, self.stage1_settings, self.coding_coder.get(), row, t, self.coding_form(),
+                          self.coding_mode(), labels.suggestion_for(t, self.coding_predictions), self.coding_timer.elapsed())
+            records = self.coding_records()
+            self.coding_fill_targets()
+            index = self.coding_targets.index(t)
+            following = next((i for i in list(range(index + 1, len(self.coding_targets))) + list(range(index))
+                              if (row['block_id'], self.coding_targets[i]['target_number']) not in records), None)
+            if following is None:
+                self.status.set(f"All {row['targets']} targets of {row['block_id']} are coded. Choose the next block.")
+                self.coding_target_tree.selection_set(str(index))
+            else:
+                self.coding_target_tree.selection_set(str(following))
+            self.coding_select_target()
+            done = sum(key[0] == row['block_id'] for key in records)
+            self.coding_tree.set(self.coding_tree.selection()[0], 'coded', f"{done} of {row['targets']}")
+        self.guard(action)
+
+    def coding_queues(self):
+        def action():
+            if self.stage1_project is None:
+                raise ValueError('Open a Stage 1 project first.')
+            review, flagged = labels.review_queue(self.stage1_project, self.stage1_settings)
+            corrections = labels.correction_queue(self.stage1_project, self.stage1_settings)
+            window = tk.Toplevel(self.root); window.title('Stage 1 review queues')
+            window.geometry('900x520')
+            for title, rows, columns in (
+                    (f"Confidentiality review for {self.stage1_settings['supervisor']}: {len(review)} utterances, "
+                     f"{len(flagged)} blocks held back", review, ('confidentiality', 'utterance_id', 'coder', 'notes')),
+                    (f"Boundary corrections (B2) for {self.stage1_settings['correction_reviewer']}: {len(corrections)}",
+                     corrections, ('utterance_id', 'coder', 'boundary_reasons', 'start_s', 'end_s'))):
+                ttk.Label(window, text=title).pack(anchor='w', padx=8, pady=(8, 2))
+                frame = ttk.Frame(window); frame.pack(fill='both', expand=True, padx=8)
+                tree = ttk.Treeview(frame, columns=columns, show='headings', height=8)
+                for c in columns:
+                    tree.heading(c, text=c.replace('_', ' ')); tree.column(c, width=180, anchor='w')
+                for r in rows:
+                    tree.insert('', 'end', values=tuple(', '.join(r[c]) if isinstance(r[c], list) else r[c] for c in columns))
+                tree.pack(fill='both', expand=True)
+            self.coding_queue_window = window
+        self.guard(action)
+
+    def coding_draw(self):
+        canvas = self.coding_canvas
+        canvas.delete('all')
+        row = self.coding_block
+        if not row:
+            return
+        w, h = max(canvas.winfo_width(), 100), max(canvas.winfo_height(), 60)
+        a, b = row['start_s'], row['end_s']
+        def x(t):
+            return w * (t - a) / max(b - a, 1e-6)
+        selection = self.coding_target_tree.selection()
+        chosen = self.coding_targets[int(selection[0])] if selection else None
+        for s in self.coding_items:
+            if s['target']:
+                canvas.create_rectangle(x(s['start']), 0, x(s['end']), h, outline='#245d78' if s is chosen else '', width=2,
+                                        fill='#cfe2ef' if s is chosen else '#e3edf4')
+                canvas.create_text(x(s['start']) + 3, 3, anchor='nw', text=str(s['target_number']), fill='#245d78')
+            else:
+                canvas.create_rectangle(x(s['start']), h - 5, x(s['end']), h, fill='#b9b9b9', outline='')
+        try:
+            lo, hi = blocks.envelope(row['wav_path'], a, b, points=w)
+        except (OSError, ValueError):
+            return
+        for k in range(len(lo)):
+            canvas.create_line(k * w / len(lo), h / 2 - hi[k] * h * .45, k * w / len(lo), h / 2 - lo[k] * h * .45, fill='#245d78')

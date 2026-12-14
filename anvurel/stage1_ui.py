@@ -132,8 +132,10 @@ class Stage1UIMixin:
         try:
             _, self.stage1_meta, self.stage1_rows = blocks.load_index(project)
         except ValueError as error:
-            self.stage1_summary.set(str(error)); return
-        self.stage1_after_index()
+            self.stage1_summary.set(str(error))
+        else:
+            self.stage1_after_index()
+        self.coding_on_project()
 
     def stage1_show(self, project, value):
         self.stage1_project, self.stage1_settings = project, value

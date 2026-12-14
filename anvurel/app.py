@@ -20,6 +20,7 @@ from guided_ui import GuidedReviewMixin
 from transcript_ui import TranscriptUIMixin
 from comparison_ui import ComparisonUIMixin
 from stage1_ui import Stage1UIMixin
+from stage1_coding_ui import Stage1CodingMixin
 
 BASE=Path(__file__).resolve().parent
 
@@ -60,7 +61,7 @@ def split_saved_paths(saved):
         (usable if checks[key](Path(value)) else missing)[key]=value
     return usable,missing
 
-class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UIMixin):
+class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UIMixin,Stage1CodingMixin):
     def __init__(self,root):
         self.root,self.run,self.rows=root,None,[]
         self.meta,self.reviews={},{}
@@ -87,6 +88,7 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         self.init_transcripts(DATA_DIR/'models')
         self.init_comparison()
         self.init_stage1()
+        self.init_stage1_coding()
         self.refine=tk.BooleanVar(value=True);self.suggest=tk.BooleanVar(value=True)
         self.autoplay=tk.BooleanVar(value=False);self.autoreload=tk.BooleanVar(value=True)
         self.status=tk.StringVar(value='Select a recording or scan a folder. Processing stays local.' if not missing else
@@ -101,9 +103,9 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         ttk.Label(box,text='ANVUREL Annotation Assistant',font=('Segoe UI',18,'bold')).pack(anchor='w')
         ttk.Label(box,text='Prepare folders • inspect suggestions • review in Praat • export approved samples').pack(anchor='w',pady=(0,7))
         self.tabs=ttk.Notebook(box);self.tabs.pack(fill='both',expand=True)
-        self.prepare_tab,self.batch_tab,self.guided_tab,self.review_tab,self.transcript_tab,self.compare_tab,self.stage1_tab=[ttk.Frame(self.tabs,padding=10) for _ in range(7)]
-        for page,name in [(self.prepare_tab,'Prepare recording'),(self.batch_tab,'Batch preparation'),(self.guided_tab,'Guided review'),(self.review_tab,'Review samples'),(self.transcript_tab,'Transcript'),(self.compare_tab,'Compare reviewers'),(self.stage1_tab,'Stage 1 blocks')]:self.tabs.add(page,text=name)
-        self.make_prepare();self.make_batch();self.make_review();self.make_guided();self.make_transcripts();self.make_comparison();self.make_stage1()
+        self.prepare_tab,self.batch_tab,self.guided_tab,self.review_tab,self.transcript_tab,self.compare_tab,self.stage1_tab,self.coding_tab=[ttk.Frame(self.tabs,padding=10) for _ in range(8)]
+        for page,name in [(self.prepare_tab,'Prepare recording'),(self.batch_tab,'Batch preparation'),(self.guided_tab,'Guided review'),(self.review_tab,'Review samples'),(self.transcript_tab,'Transcript'),(self.compare_tab,'Compare reviewers'),(self.stage1_tab,'Stage 1 blocks'),(self.coding_tab,'Stage 1 coding')]:self.tabs.add(page,text=name)
+        self.make_prepare();self.make_batch();self.make_review();self.make_guided();self.make_transcripts();self.make_comparison();self.make_stage1();self.make_stage1_coding()
         ttk.Label(box,textvariable=self.status,wraplength=1180).pack(fill='x',pady=(7,0))
         for key in ('speaker','valence','arousal','start','end'):self.vars[key].trace_add('write',self.mark_dirty)
         root.bind('<Escape>',lambda e:self.stop_audio())
