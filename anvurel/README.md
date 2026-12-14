@@ -2,7 +2,7 @@
 
 Assisted Naturalistic Vocal Utterance Review and Emotion Labeling
 
-Version 2.4.1
+Version 2.5.0
 
 ANVUREL is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
 
@@ -12,7 +12,7 @@ The screenshots below show generated tones and artificial ITS metadata. Their la
 
 ## Installation
 
-For team use, get `ANVUREL-Setup-2.4.1.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
+For team use, get `ANVUREL-Setup-2.5.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
 
 The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ANVUREL saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
 
@@ -200,7 +200,7 @@ Exports are prepared in a temporary folder. The final export appears after all f
 
 The automated checks cover draft recovery, approval undo, playback speed and pitch, transcript offsets, comparison with deliberate disagreements, and the complete preparation to export workflow. They also check a 1000 by 700 window and reject stale audio or annotations. Local speech recognition has been exercised on a five minute recording. These checks establish software behavior; transcript accuracy, annotation agreement, and time savings still require assessment by researchers.
 
-In version 2.4.1, running the automated checks on a computer where ANVUREL is used replaces the saved output folder and Praat path with temporary test folders. After running them, open ANVUREL and confirm both settings before preparing a run.
+Since version 2.4.1, running the automated checks on a computer where ANVUREL is used replaces the saved output folder and Praat path with temporary test folders. After running them, open ANVUREL and confirm both settings before preparing a run.
 
 ## Working with a team
 
@@ -229,3 +229,23 @@ To run the automated checks:
 ```
 
 For details of the Praat integration, see the official documentation on [calling Praat from the command line](https://www.fon.hum.uva.nl/praat/manual/Scripting_6_9__Calling_from_the_command_line.html) and [scripting an editor](https://www.fon.hum.uva.nl/praat/manual/Scripting_7_1__Scripting_an_editor_from_a_shell_script.html).
+
+## Stage 1 block statistics
+
+`block_stats.py` summarizes the conversational blocks in the LENA recordings so the team can choose the minimum number of adult utterances a block needs before it is sampled for Stage 1 coding. It reads ITS files only; audio is not needed and the recordings are not changed. It is part of the source download, not the installer.
+
+A block is an ITS conversation. A target is a FAN or MAN segment (a near-field adult) of at least 600 ms. Predicted CDS and ADS counts use the same rules as the review suggestions, once for all conversation types and once for AICM conversations only. LENA does not create adult segments shorter than 600 ms, so in practice every FAN and MAN segment is a target.
+
+```powershell
+.venv\Scripts\python.exe block_stats.py --data "F:\SynologyDrive\LENA Project\Cougar_union" --participants "..\Meetings\Participants.xlsx" --out "..\outputs\block_stats"
+```
+
+The data folder holds the `NH` and `HA` folders. Only families listed as NH or HA in the participant sheet are read; other folders are listed in `run_log.txt`. The 14 gold-standard families are fixed in the script and marked `GS`; all others are marked `training`. The output folder must be new or empty and outside the data folder. It receives:
+
+- `blocks.csv`: one row per block with its type, times, FAN and MAN counts and speech time, speech density, and predicted CDS, ADS and unknown counts among targets.
+- `recordings.csv` and `families.csv`: the same counts totalled per recording and per family.
+- `thresholds.csv`: for minimum counts of 5, 10, 15 and 20 utterances per block, the eligible blocks per recording and per family, families with few eligible blocks, targets, FAN and MAN shares, and predicted CDS share. Rows are given for all families, NH, HA, gold standard, training, and each group by split.
+- `segment_durations.csv` and PNG plots of blocks per recording, utterances per block, block duration, segment duration, and CDS share by threshold.
+- `run_log.txt`: inputs, skipped folders, and any files that could not be read.
+
+Use `--jobs` to set how many files are read in parallel. A full scan of 685 recordings takes about a minute.
