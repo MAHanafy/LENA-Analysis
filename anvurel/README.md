@@ -2,7 +2,7 @@
 
 Assisted Naturalistic Vocal Utterance Review and Emotion Labeling
 
-Version 2.5.1
+Version 3.0.0
 
 ANVUREL is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
 
@@ -12,7 +12,7 @@ The screenshots below show generated tones and artificial ITS metadata. Their la
 
 ## Installation
 
-For team use, get `ANVUREL-Setup-2.5.1.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
+For team use, get `ANVUREL-Setup-3.0.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
 
 The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ANVUREL saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
 
@@ -251,3 +251,67 @@ The data folder holds the `NH` and `HA` folders. Only families listed as NH or H
 - `run_log.txt`: inputs, skipped folders, and any files that could not be read.
 
 Use `--jobs` to set how many files are read in parallel. A full scan of 685 recordings takes about a minute.
+
+## Stage 1 coding
+
+Stage 1 codes speaker, register, addressee and boundary quality for adult utterances in conversational blocks, without editing the LENA segmentation. All Stage 1 work happens in a project folder that holds the settings, the block index, the labels and the reports. Recordings are only read. The project folder must be outside the data folder.
+
+### Settings and block index
+
+On the **Stage 1 blocks** tab, choose **New project** and an empty folder, then the data folder (the folder with `NH` and `HA`) and the participant sheet. Set the minimum number of targets per block, the fallback minimum, and the number of eligible blocks below which a family uses the fallback. **Save settings and scan blocks** writes `stage1_settings.json` and builds the block index (`index.json`, `blocks.csv`, `families.csv`). The settings receive a random seed when the project is created; the seed and a SHA-256 hash of the settings are stored with every later file. If the settings change, the index must be scanned again, and an existing assignment refuses to load.
+
+The block list can be filtered by group, split and family. Selecting a block shows its segments: targets (FAN and MAN segments at or above the minimum length) are numbered, and other segments are shown as context. The block, a selected segment, or a segment with the context time on both sides can be played.
+
+The same index can be built from the command line:
+
+```powershell
+.venv\Scripts\python.exe blocks.py --project "D:\Projects\LENA\outputs\stage1_project"
+```
+
+### Assignment
+
+On the **Stage 1 coding** tab, **Create assignment** draws the samples once, using the project seed, and writes `assignment.json` and `selection_manifest.csv`:
+
+- Gold standard: the configured number of targets per cell (NH-FAN, NH-MAN, HA-FAN, HA-MAN) from the gold-standard families, at most the configured number per family and cell and per block, spread over recordings. A cell that cannot be filled under these limits is reported; the limits are not relaxed.
+- Pilot: whole blocks from a few training families, about the configured number of targets.
+- Practice: whole blocks from other training families, about the configured number of targets.
+
+Each gold-standard and pilot block is given to three coders (the number is a setting), balancing the number of targets per coder, how often each pair of coders shares a block, and how many blocks of one family each coder sees. Gold-standard blocks are coded blind. Pilot blocks alternate blind and assisted for each coder. Every coder receives all practice blocks, listed first. A share of the gold-standard and pilot blocks is marked for the supervisor's check.
+
+If a coder leaves, their unfinished blocks can be moved to coders who are not already on those blocks:
+
+```powershell
+.venv\Scripts\python.exe assignment.py --project "D:\Projects\LENA\outputs\stage1_project" --reassign C04
+```
+
+The change is recorded in `assignment.json`.
+
+### Coding
+
+The coder chooses their ID from the roster in the settings. The list shows that coder's assigned blocks (or every eligible block before an assignment exists) and how many targets of each are coded. The form unlocks after **Play whole block**. A target can then be played alone or with context.
+
+For each target the coder chooses:
+
+- Speaker: FAN, MAN or JUNK (with a junk reason).
+- Register: CDS, ADS or JUNK (with a junk reason).
+- Addressee: child, adult, pet, self or unclear. It is required in gold-standard blocks and optional elsewhere.
+- Boundary: B0 (fine), B1 (minor), B2 (needs correction) or B3 (unusable), with at least one reason for B1 to B3.
+- Confidentiality: non sensitive, sensitive or uncertain, and optional notes. Notes should not repeat sensitive content.
+
+In blind mode the LENA label and the rule-based suggestion are hidden until the target is submitted. In assisted mode they are shown and filled into the form. **Submit and next target** stores the label and moves to the next uncoded target. If a required item is missing, the message lists each one.
+
+Labels are appended to `labels/<coder>.jsonl`. Each record keeps the LENA times and label, the predictions, the mode, the coder's choices, a 3-code boundary view (B2 and B3 combined), the seconds spent, the settings hash and the application version. Coding a target again adds a new record that supersedes the earlier one; earlier lines are not changed.
+
+**Review queues** lists sensitive and uncertain utterances (and the blocks they hold back) for the supervisor, and B2 utterances for the correction reviewer.
+
+### Agreement and majority export
+
+**Agreement report** (or `agreement.py --project ...`) writes a new folder under `reports` with:
+
+- `agreement.csv`: for speaker, register, addressee, boundary (4 and 3 codes) and speaker with register, the share of items on which all coders agree, pairwise agreement, Cohen's kappa for each coder pair, and Fleiss' kappa for items coded by the full number of coders. Each is given for all items and separately for blind and assisted coding.
+- `confusion.csv`: the LENA speaker and the suggested register and addressee against the human majority.
+- `majority.csv`: one row per utterance with the majority value of each dimension (at least two coders and no tie), the confidentiality flag, and whether it enters the gold standard. An utterance enters only with a majority for speaker, register and speaker with register, and when nothing holds it for confidentiality review.
+- `votes.csv`: every coder's current label.
+- `report.json`: totals, the settings and their hash.
+
+Kappa values are reported for discussion and are not used as a pass or fail rule.

@@ -1,5 +1,13 @@
 # Change history
 
+## Version 3.0.0
+
+Stage 1 coding is added to the application. The **Stage 1 blocks** tab creates a project with its own settings file (thresholds, coder roster, sampling sizes and a random seed), scans the ITS files into a block index, and lists eligible blocks with their targets and context segments. Blocks and segments can be played with or without context. Recordings are only read, and every Stage 1 file records the settings hash.
+
+The **Stage 1 coding** tab collects speaker, register, addressee, boundary and confidentiality labels. The form unlocks only after the whole block has been played. Gold-standard blocks are coded blind; training blocks show the LENA label and the suggestion. Labels are appended to one file per coder and are never rewritten. Review queues list sensitive, uncertain and B2 items.
+
+`assignment.py` samples the gold standard, pilot and practice sets with the project seed and assigns blocks to three coders each with balanced workload and coder pairs, marks blocks for the supervisor's check, and can reassign a departing coder's blocks. `agreement.py` reports raw agreement, Cohen's and Fleiss' kappa, blind and assisted results, and LENA and suggestion confusion tables, and writes the majority export with every vote kept.
+
 ## Version 2.5.1
 
 Saved output folders and Praat paths that no longer exist now start blank with a note to choose them again, and preparation asks for an output folder instead of using the current directory. The automated tests write preferences to a temporary file and no longer overwrite the per-user settings file.
