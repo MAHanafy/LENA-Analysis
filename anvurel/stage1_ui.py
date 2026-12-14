@@ -135,6 +135,7 @@ class Stage1UIMixin:
             self.stage1_summary.set(str(error))
         else:
             self.stage1_after_index()
+            return
         self.coding_on_project()
 
     def stage1_show(self, project, value):
@@ -191,6 +192,7 @@ class Stage1UIMixin:
         if self.stage1_vars['stage1_family'].get() not in ('All',) + tuple(families):
             self.stage1_vars['stage1_family'].set('All')
         self.stage1_render()
+        self.coding_on_project()
 
     # Block list
 

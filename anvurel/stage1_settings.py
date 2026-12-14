@@ -36,13 +36,14 @@ DEFAULTS = {
     'gs_max_targets_per_block': 2,
     'pilot_targets': 300,
     'practice_targets': 300,
+    'pilot_families': 3,
     'kappa_target_speaker_register': 0.75,
     'seed': None,
 }
 
 INTEGERS = ('block_min_targets', 'block_min_targets_fallback', 'fallback_if_eligible_below', 'coders_per_block',
             'gs_total_targets', 'gs_targets_per_cell', 'gs_cap_per_family_cell', 'gs_max_targets_per_block',
-            'pilot_targets', 'practice_targets')
+            'pilot_targets', 'practice_targets', 'pilot_families')
 FRACTIONS = ('supervisor_check_fraction', 'kappa_target_speaker_register')
 ADULT_TARGETS = ('FAN', 'MAN')
 GS_CELLS = 4  # NH-FAN, NH-MAN, HA-FAN, HA-MAN
@@ -131,6 +132,9 @@ def load(project):
         raise ValueError(f'No {FILE_NAME} in {project}. Create a Stage 1 project first.') from None
     except ValueError as error:
         raise ValueError(f'{FILE_NAME} is not valid JSON: {error}') from None
+    if isinstance(value, dict):
+        # Settings added in later versions start at their defaults; the next save writes them out.
+        value = {**{k: v for k, v in DEFAULTS.items() if k not in value and k not in ('seed',)}, **value}
     return validate(value)
 
 

@@ -1,7 +1,9 @@
 """Stage 1 coding tab: roster coder ID, block-first listening, blind or assisted form, review queues."""
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
+import agreement
+import assignment
 import blocks
 import stage1_labels as labels
 
@@ -20,6 +22,7 @@ class Stage1CodingMixin:
         self.coding_rows, self.coding_block, self.coding_items, self.coding_targets = [], None, [], []
         self.coding_played = set()
         self.coding_predictions = {}
+        self.coding_assignment, self.coding_entries, self.coding_entry = None, [], None
         self.coding_widgets = []
         self.coding_timer = labels.Timer()
 
@@ -37,11 +40,13 @@ class Stage1CodingMixin:
         self.coding_family_box = ttk.Combobox(top, textvariable=self.coding_family, values=('All',), state='readonly', width=9)
         self.coding_family_box.pack(side='left', padx=(0, 12))
         self.coding_family_box.bind('<<ComboboxSelected>>', lambda e: self.coding_refresh())
-        ttk.Button(top, text='Review queues', command=self.coding_queues).pack(side='left', padx=(0, 12))
+        for text, command in (('Review queues', self.coding_queues), ('Create assignment', self.coding_create_assignment),
+                              ('Agreement report', self.coding_agreement)):
+            ttk.Button(top, text=text, command=command).pack(side='left', padx=(0, 6))
         ttk.Label(top, textvariable=self.coding_status, wraplength=700).pack(side='left')
         lists = ttk.Frame(page); lists.pack(fill='both', expand=True, pady=4)
-        self.coding_tree = self._stage1_table(lists, ('family', 'split', 'block', 'mode', 'targets', 'coded'),
-            ('Family', 'Split', 'Block', 'Mode', 'Targets', 'Coded'), (60, 62, 210, 70, 55, 60), side='left')
+        self.coding_tree = self._stage1_table(lists, ('family', 'split', 'set', 'block', 'mode', 'targets', 'coded'),
+            ('Family', 'Split', 'Set', 'Block', 'Mode', 'Targets', 'Coded'), (55, 60, 60, 190, 65, 50, 60), side='left')
         self.coding_tree.bind('<<TreeviewSelect>>', self.coding_select_block)
         self.coding_target_tree = self._stage1_table(lists, ('target', 'start', 'end', 'length', 'lena', 'suggestion', 'status'),
             ('Target', 'Start s', 'End s', 'Length s', 'LENA', 'Suggested', 'Status'), (50, 80, 80, 60, 50, 80, 70), side='right')
@@ -111,6 +116,12 @@ class Stage1CodingMixin:
         families = sorted({r['family'] for r in self.stage1_rows})
         self.coding_family_box.configure(values=('All',) + tuple(families))
         self.coding_played = set()
+        self.coding_assignment = None
+        if self.stage1_meta is not None:
+            try:
+                self.coding_assignment = assignment.load(self.stage1_project)
+            except ValueError as error:
+                self.coding_status.set(str(error))
         self.coding_refresh()
 
     def coding_records(self):
@@ -124,30 +135,43 @@ class Stage1CodingMixin:
         self.coding_lock(True); self.coding_draw()
         if self.stage1_meta is None or not self.coding_coder.get():
             return
-        done = {}
-        for (block, _), r in self.coding_records().items():
-            done[block] = done.get(block, 0) + 1
+        records = self.coding_records()
+        by_id = {r['block_id']: r for r in self.stage1_rows}
+        if self.coding_assignment:
+            entries = [dict(e) for e in self.coding_assignment['assignments'].get(self.coding_coder.get(), [])]
+        else:
+            entries = [dict(block_id=r['block_id'], set='open', mode=labels.mode_for(r),
+                            targets=list(range(1, r['targets'] + 1))) for r in self.stage1_rows]
         show, family = self.coding_show.get(), self.coding_family.get()
-        for row in self.stage1_rows:
-            n = done.get(row['block_id'], 0)
-            state = 'Done' if n >= row['targets'] else 'Started' if n else 'To code'
+        self.coding_entries = []
+        for entry in entries:
+            row = by_id.get(entry['block_id'])
+            if row is None:
+                continue
+            n = sum((entry['block_id'], t) in records for t in entry['targets'])
+            state = 'Done' if n >= len(entry['targets']) else 'Started' if n else 'To code'
             if (show != 'All' and state != show and not (show == 'To code' and state == 'Started')) or \
                     (family != 'All' and row['family'] != family):
                 continue
-            self.coding_rows.append(row)
-            tree.insert('', 'end', iid=str(len(self.coding_rows) - 1), values=(row['family'], row['split'], row['block_id'],
-                        labels.mode_for(row), row['targets'], f'{n} of {row["targets"]}'))
-        self.coding_status.set(f'{self.coding_coder.get()}: {len(self.coding_rows)} blocks listed.')
+            self.coding_rows.append(row); self.coding_entries.append(entry)
+            tree.insert('', 'end', iid=str(len(self.coding_rows) - 1), values=(row['family'], row['split'], entry['set'],
+                        row['block_id'], entry['mode'], len(entry['targets']), f"{n} of {len(entry['targets'])}"))
+        source = 'assigned blocks' if self.coding_assignment else 'blocks (no assignment yet; all eligible blocks are open)'
+        self.coding_status.set(f'{self.coding_coder.get()}: {len(self.coding_rows)} {source} listed.')
 
     def coding_select_block(self, event=None):
         if not self.coding_tree.selection():
             return
         def action():
             self.stop_audio()
-            row = self.coding_rows[int(self.coding_tree.selection()[0])]
+            index = int(self.coding_tree.selection()[0])
+            row, self.coding_entry = self.coding_rows[index], self.coding_entries[index]
             items = blocks.block_detail(row, self.stage1_settings)
             self.coding_block, self.coding_items = row, items
-            self.coding_targets = [s for s in items if s['target']]
+            wanted = set(self.coding_entry['targets'])
+            for s in items:  # targets not selected for this coder are shown like context
+                s['codable'] = s['target'] and s['target_number'] in wanted
+            self.coding_targets = [s for s in items if s['codable']]
             self.coding_predictions = labels.predictions(row)
             if any(key[0] == row['block_id'] for key in self.coding_records()):
                 self.coding_played.add(row['block_id'])
@@ -160,7 +184,7 @@ class Stage1CodingMixin:
         self.guard(action)
 
     def coding_mode(self):
-        return labels.mode_for(self.coding_block)
+        return self.coding_entry['mode'] if self.coding_entry else labels.mode_for(self.coding_block)
 
     def coding_fill_targets(self):
         tree = self.coding_target_tree
@@ -182,7 +206,8 @@ class Stage1CodingMixin:
         self.coding_lock(not (played and self.coding_target_tree.selection()))
         row = self.coding_block
         if row:
-            self.coding_info.set(f"{row['block_id']} | {row['split']} | {self.coding_mode()} mode | {row['targets']} targets | "
+            self.coding_info.set(f"{row['block_id']} | {row['split']} | {self.coding_entry['set']} | {self.coding_mode()} mode | "
+                                 f"{len(self.coding_targets)} of {row['targets']} targets to code | "
                                  + ('form unlocked' if played else 'play the whole block to unlock the form'))
         self.coding_draw()
 
@@ -254,13 +279,47 @@ class Stage1CodingMixin:
             following = next((i for i in list(range(index + 1, len(self.coding_targets))) + list(range(index))
                               if (row['block_id'], self.coding_targets[i]['target_number']) not in records), None)
             if following is None:
-                self.status.set(f"All {row['targets']} targets of {row['block_id']} are coded. Choose the next block.")
+                self.status.set(f"All {len(self.coding_targets)} targets of {row['block_id']} are coded. Choose the next block.")
                 self.coding_target_tree.selection_set(str(index))
             else:
                 self.coding_target_tree.selection_set(str(following))
             self.coding_select_target()
-            done = sum(key[0] == row['block_id'] for key in records)
-            self.coding_tree.set(self.coding_tree.selection()[0], 'coded', f"{done} of {row['targets']}")
+            done = sum((row['block_id'], n) in records for n in self.coding_entry['targets'])
+            self.coding_tree.set(self.coding_tree.selection()[0], 'coded', f"{done} of {len(self.coding_targets)}")
+        self.guard(action)
+
+    def coding_create_assignment(self):
+        def action():
+            if self.stage1_meta is None:
+                raise ValueError('Open a Stage 1 project with a block index first.')
+            if self.coding_assignment:
+                raise ValueError('This project already has an assignment. Use assignment.py --reassign for coder changes.')
+            s = self.stage1_settings
+            if not self.show_dialog(messagebox.askyesno, 'Create assignment',
+                    f"Sample {s['gs_total_targets']} gold-standard targets, a pilot of about {s['pilot_targets']} and a practice set "
+                    f"of about {s['practice_targets']} targets with seed {s['seed']}, and assign blocks to {len(s['coders'])} coders "
+                    f"({s['coders_per_block']} per block)?\n\nThe assignment is made once and recorded with the settings."):
+                return
+            data = assignment.create(self.stage1_project)
+            self.coding_assignment = data
+            self.coding_refresh()
+            notes = ' '.join(data['notes'])
+            self.show_info('Assignment created', f"{len(data['gs_targets'])} gold-standard targets and {len(data['units'])} blocks "
+                           f"assigned. Pilot families: {', '.join(data['pilot_families'])}. {notes}\n\n"
+                           f"{self.stage1_project / assignment.MANIFEST}")
+        self.guard(action)
+
+    def coding_agreement(self):
+        def action():
+            if self.stage1_project is None:
+                raise ValueError('Open a Stage 1 project first.')
+            out, summary, metrics = agreement.report(self.stage1_project)
+            lines = [f"{m['dimension']}: Fleiss kappa {m['fleiss_kappa'] if m['fleiss_kappa'] != '' else 'n/a'} "
+                     f"({m['fleiss_items']} items), pairwise agreement {m['pairwise_agreement']}"
+                     for m in metrics if m['mode'] == 'all']
+            self.show_info('Agreement report', f"{summary['utterances']} utterances, {summary['votes']} votes. "
+                           f"Gold standard: {summary['gs_included']} included, {summary['gs_excluded_no_majority']} without a majority, "
+                           f"{summary['held_for_review']} held for confidentiality review.\n\n" + '\n'.join(lines) + f'\n\n{out}')
         self.guard(action)
 
     def coding_queues(self):
@@ -300,7 +359,7 @@ class Stage1CodingMixin:
         selection = self.coding_target_tree.selection()
         chosen = self.coding_targets[int(selection[0])] if selection else None
         for s in self.coding_items:
-            if s['target']:
+            if s.get('codable'):
                 canvas.create_rectangle(x(s['start']), 0, x(s['end']), h, outline='#245d78' if s is chosen else '', width=2,
                                         fill='#cfe2ef' if s is chosen else '#e3edf4')
                 canvas.create_text(x(s['start']) + 3, 3, anchor='nw', text=str(s['target_number']), fill='#245d78')

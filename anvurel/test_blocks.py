@@ -240,6 +240,7 @@ class TabTests(Project):
         self.assertEqual(self.errors, [])
         self.assertEqual(len(a.stage1_tree.get_children()), 10)
         self.assertIn('fallback minimum used for AB12, CI40', a.stage1_summary.get())
+        self.assertEqual(a.coding_coder_box.cget('values'), tuple(stage1_settings.DEFAULTS['coders']), 'the coding tab follows a scan')
         v['stage1_split'].set('GS'); a.stage1_render()
         self.assertEqual({a.stage1_tree.set(i, 'family') for i in a.stage1_tree.get_children()}, {'BH35', 'CI40'})
         v['stage1_split'].set('All'); v['stage1_family'].set('CI40'); a.stage1_render()

@@ -235,6 +235,21 @@ def block_detail(row, settings):
     raise ValueError(f"Block {row['block_id']} was not found in {row['its_path']}.")
 
 
+def recording_targets(its_path, settings, wanted=None):
+    """Targets of many blocks of one recording in a single pass: {block_index: [target dicts]}."""
+    result = {}
+    for index, block, low, high in _blocks(its_path):
+        if wanted is not None and index not in wanted:
+            continue
+        number, items = 0, []
+        for s in segments(block, low, high):
+            if is_target(s['speaker'], s['start'], s['end'], settings):
+                number += 1
+                items.append(dict(s, duration=s['end'] - s['start'], target=True, target_number=number))
+        result[index] = items
+    return result
+
+
 def audio_span(wav, start, end):
     """Clamp a span to the recording and return it with the recording duration."""
     duration = core.audio_info(wav)['duration']
