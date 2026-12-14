@@ -7,6 +7,8 @@ from tkinter import filedialog, ttk
 
 import blocks
 import stage1_settings
+import theme
+import waveform
 
 MAX_ROWS = 2000
 CHOICES = {'stage1_group': ('All', 'NH', 'HA'), 'stage1_split': ('All', 'GS', 'training')}
@@ -73,7 +75,8 @@ class Stage1UIMixin:
             (50, 60, 85, 85, 60, 70), side='right')
         self.stage1_segments.tag_configure('context', foreground='#6b6b6b')
         self.stage1_segments.bind('<<TreeviewSelect>>', lambda e: self.stage1_draw())
-        self.stage1_canvas = tk.Canvas(page, height=90, background='#f3f5f7', highlightthickness=0)
+        self.stage1_canvas = tk.Canvas(page, height='84p', background=theme.SURFACE, highlightthickness=0)
+        self.stage1_view = None
         self.stage1_canvas.pack(fill='x', pady=5)
         self.stage1_canvas.bind('<Configure>', lambda e: self.stage1_draw())
         ttk.Label(page, textvariable=self.stage1_info, wraplength=1150).pack(anchor='w')
@@ -264,28 +267,19 @@ class Stage1UIMixin:
     def stage1_draw(self):
         canvas = self.stage1_canvas
         canvas.delete('all')
+        self.stage1_view = None
         row = self.stage1_block
         if not row:
             return
-        w, h = max(canvas.winfo_width(), 100), max(canvas.winfo_height(), 80)
         a, b = row['start_s'], row['end_s']
-        def x(t):
-            return w * (t - a) / max(b - a, 1e-6)
         selection = self.stage1_segments.selection()
-        chosen = int(selection[0]) if selection else None
-        for i, s in enumerate(self.stage1_items):
-            if s['target']:
-                canvas.create_rectangle(x(s['start']), 0, x(s['end']), h, outline='#245d78' if i == chosen else '',
-                                        width=2, fill='#cfe2ef' if i == chosen else '#e3edf4')
-                canvas.create_text(x(s['start']) + 3, 3, anchor='nw', text=str(s['target_number']), fill='#245d78')
-            else:
-                canvas.create_rectangle(x(s['start']), h - 6, x(s['end']), h, fill='#b9b9b9', outline='')
+        chosen = self.stage1_items[int(selection[0])] if selection else None
         try:
-            lo, hi = blocks.envelope(row['wav_path'], a, b, points=w)
+            lo_hi = blocks.envelope(row['wav_path'], a, b, points=max(canvas.winfo_width(), 100))
         except (OSError, ValueError):
-            return
-        for k in range(len(lo)):
-            canvas.create_line(k * w / len(lo), h / 2 - hi[k] * h * .45, k * w / len(lo), h / 2 - lo[k] * h * .45, fill='#245d78')
+            lo_hi = None
+        self.stage1_view = waveform.draw_block(canvas, a, b, self.stage1_items, chosen, lo_hi)
+        self.stage1_view.block_id = row['block_id']
 
     # Playback
 
@@ -296,6 +290,9 @@ class Stage1UIMixin:
         dest = self.stage1_project / 'cache' / 'playback.wav'
         blocks.write_clip(row['wav_path'], dest, start, end)
         winsound.PlaySound(str(dest), winsound.SND_FILENAME | winsound.SND_ASYNC)
+        views = [v for v in (self.stage1_view, getattr(self, 'coding_view', None))
+                 if v is not None and getattr(v, 'block_id', None) == row['block_id']]
+        self.start_playhead(views, *blocks.audio_span(row['wav_path'], start, end))
 
     def stage1_play_block(self):
         def action():

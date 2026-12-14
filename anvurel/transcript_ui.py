@@ -26,7 +26,7 @@ class TranscriptUIMixin:
 
     def make_transcripts(self):
         page = self.transcript_tab
-        ttk.Label(page, text='Transcript draft', font=('Segoe UI', 15, 'bold')).pack(anchor='w')
+        ttk.Label(page, text='Transcript draft', style='Heading.TLabel').pack(anchor='w')
         ttk.Label(page, text='Use the text to find and check audio. Transcript text does not assign speaker, emotion, or approval labels.',
                   wraplength=1100).pack(anchor='w', pady=(3, 8))
         imported = ttk.LabelFrame(page, text='Import a timed transcript', padding=8)

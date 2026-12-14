@@ -16,6 +16,9 @@ import automation
 import batch
 import core
 import review_tools
+import theme
+import ui_text
+import waveform
 from guided_ui import GuidedReviewMixin
 from transcript_ui import TranscriptUIMixin
 from comparison_ui import ComparisonUIMixin
@@ -48,8 +51,11 @@ def load_settings():
     try:
         value=json.loads(settings_path().read_text(encoding='utf-8'))
         if not isinstance(value,dict):return {}
-        return {key:value[key] for key in ('output','praat')
-                if isinstance(value.get(key),str) and value[key].strip()}
+        found={key:value[key] for key in ('output','praat')
+               if isinstance(value.get(key),str) and value[key].strip()}
+        if isinstance(value.get('text_size'),int) and not isinstance(value['text_size'],bool):
+            found['text_size']=theme.clamp_size(value['text_size'])
+        return found
     except (OSError,ValueError,TypeError):
         return {}
 
@@ -58,6 +64,7 @@ def split_saved_paths(saved):
     checks={'output':Path.is_dir,'praat':Path.is_file}
     usable,missing={},{}
     for key,value in saved.items():
+        if key not in checks:continue
         (usable if checks[key](Path(value)) else missing)[key]=value
     return usable,missing
 
@@ -73,7 +80,9 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         self.focused_index=None
         self.praat_process,self.batch_path=None,None
         self.praat_baseline=None;self.praat_completion=None;self.praat_script_name='';self.praat_backup=None
-        saved,missing=split_saved_paths(load_settings())
+        settings=load_settings()
+        self.text_size=theme.apply(root,settings.get('text_size',theme.DEFAULT_SIZE))
+        saved,missing=split_saved_paths(settings)
         defaults={'source':'','its':'',
             'output':'' if 'output' in missing else saved.get('output',str(DATA_DIR/'automation_runs')),
             'praat':'' if 'praat' in missing else saved.get('praat',str(BASE/'tools'/'Praat.exe')),'group':'Auto','offset':'0','length':'300',
@@ -84,6 +93,10 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         for key in self.hints:
             self.vars[key].trace_add('write',lambda *args,key=key:self.vars[key].get().strip() and self.hints[key].set(''))
         self.excluded=set()
+        self.invalid_targets={key:[] for key in ('reviewer','speaker','valence','arousal')}
+        self.approval_message=tk.StringVar(value='')
+        for key in self.invalid_targets:
+            self.vars[key].trace_add('write',lambda *args,key=key:self.clear_missing(key))
         self.init_guided()
         self.init_transcripts(DATA_DIR/'models')
         self.init_comparison()
@@ -100,8 +113,8 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         root.geometry(f'{min(1280,root.winfo_screenwidth()-80)}x{min(950,root.winfo_screenheight()-90)}')
         root.minsize(1000,700)
         box=ttk.Frame(root,padding=10);box.pack(fill='both',expand=True)
-        ttk.Label(box,text='ANVUREL Annotation Assistant',font=('Segoe UI',18,'bold')).pack(anchor='w')
-        ttk.Label(box,text='Prepare folders • inspect suggestions • review in Praat • export approved samples').pack(anchor='w',pady=(0,7))
+        ttk.Label(box,text='ANVUREL Annotation Assistant',style='Title.TLabel').pack(anchor='w')
+        ttk.Label(box,text='Prepare folders • inspect suggestions • review in Praat • export approved samples  |  Text size: Ctrl+plus, Ctrl+minus, Ctrl+0',style='Muted.TLabel').pack(anchor='w',pady=(0,7))
         self.tabs=ttk.Notebook(box);self.tabs.pack(fill='both',expand=True)
         self.prepare_tab,self.batch_tab,self.guided_tab,self.review_tab,self.transcript_tab,self.compare_tab,self.stage1_tab,self.coding_tab=[ttk.Frame(self.tabs,padding=10) for _ in range(8)]
         for page,name in [(self.prepare_tab,'Prepare recording'),(self.batch_tab,'Batch preparation'),(self.guided_tab,'Guided review'),(self.review_tab,'Review samples'),(self.transcript_tab,'Transcript'),(self.compare_tab,'Compare reviewers'),(self.stage1_tab,'Stage 1 blocks'),(self.coding_tab,'Stage 1 coding')]:self.tabs.add(page,text=name)
@@ -109,6 +122,8 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         ttk.Label(box,textvariable=self.status,wraplength=1180).pack(fill='x',pady=(7,0))
         for key in ('speaker','valence','arousal','start','end'):self.vars[key].trace_add('write',self.mark_dirty)
         root.bind('<Escape>',lambda e:self.stop_audio())
+        for sequence,change in (('<Control-equal>',1),('<Control-plus>',1),('<Control-KP_Add>',1),('<Control-minus>',-1),('<Control-KP_Subtract>',-1),('<Control-Key-0>',0)):
+            root.bind(sequence,lambda e,change=change:self.change_text_size(change))
         for key,fn in [('<Control-s>',self.save_labels),('<Control-Return>',self.approve_next),('<Control-Right>',self.next_candidate),('<Control-Left>',lambda:self.next_candidate(-1)),('<F5>',self.play),('<F6>',self.praat)]:root.bind(key,lambda e,fn=fn:fn())
         root.after(300,self.poll);root.after(1000,self.watch)
         root.protocol('WM_DELETE_WINDOW',self.close)
@@ -128,11 +143,21 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
             self.root.after_cancel(pending)
         self.root.destroy()
 
+    def change_text_size(self,change):
+        size=theme.DEFAULT_SIZE if change==0 else self.text_size+change
+        self.text_size=theme.apply(self.root,size)
+        self.status.set(f'Text size {self.text_size} pt. Ctrl+0 returns to {theme.DEFAULT_SIZE} pt.')
+        self.redraw_selection()
+        if hasattr(self,'stage1_draw'):self.stage1_draw()
+        if hasattr(self,'coding_draw'):self.coding_draw()
+
     def save_settings(self):
         try:
             path=settings_path();path.parent.mkdir(parents=True,exist_ok=True)
             values={key:self.vars[key].get().strip() for key in ('output','praat')}
-            core.save_json(path,{key:value for key,value in values.items() if value})
+            values={key:value for key,value in values.items() if value}
+            if self.text_size!=theme.DEFAULT_SIZE:values['text_size']=self.text_size
+            core.save_json(path,values)
         except (OSError,ValueError) as error:
             self.status.set('Preferences could not be saved: '+str(error))
 
@@ -163,8 +188,10 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         parent.columnconfigure(1,weight=1)
 
     def button_bar(self,parent,buttons):
+        """A row of buttons; a third item 'accent' marks the screen's primary action."""
         bar=ttk.Frame(parent);bar.pack(fill='x',pady=5)
-        for label,fn in buttons:ttk.Button(bar,text=label,command=fn).pack(side='left',padx=(0,6))
+        for label,fn,*kind in buttons:
+            ttk.Button(bar,text=label,command=fn,style='Accent.TButton' if kind==['accent'] else 'TButton').pack(side='left',padx=(0,6))
         return bar
 
     def make_prepare(self):
@@ -178,7 +205,7 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         ttk.Checkbutton(page,text='Refine adult boundaries using Praat pauses',variable=self.refine).pack(anchor='w',pady=3)
         ttk.Checkbutton(page,text='Suggest CDS/ADS using LENA turn codes and nearby conversation turns',variable=self.suggest).pack(anchor='w',pady=3)
         ttk.Label(page,text='Suggestions remain unapproved. Conflicting interaction evidence stays uncertain.\nWithout ITS, sounding regions may include noise, TV or child vocalizations.\nThe default excerpt is five minutes; recordings are read in chunks.',wraplength=1050).pack(anchor='w',pady=12)
-        bar=self.button_bar(page,[('Prepare draft',self.prepare),('Load existing run',self.choose_run)])
+        bar=self.button_bar(page,[('Prepare draft',self.prepare,'accent'),('Load existing run',self.choose_run)])
         self.prepare_button=bar.winfo_children()[0]
         ttk.Label(page,text='Prepare a draft, review its boundaries and labels, then explicitly approve usable samples.\nOld pilot runs remain readable. Independent raters should use separate run folders.',wraplength=1050).pack(anchor='w',pady=15)
 
@@ -211,15 +238,17 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         combo.pack(side='left');combo.bind('<<ComboboxSelected>>',lambda e:self.render())
         ttk.Checkbutton(filters,text='Auto reload saved TextGrid',variable=self.autoreload).pack(side='left',padx=12)
         ttk.Checkbutton(filters,text='Play after Next',variable=self.autoplay).pack(side='left',padx=8)
-        self.tree=self.table(page,('interval','start','end','speaker','valence','arousal','flags','review'),('Interval','Start s','End s','Speaker / speech','Valence','Arousal','Flags','Review'),(55,75,75,125,60,60,260,95))
+        self.tree=self.table(page,('interval','start','end','speaker','valence','arousal','flags','review'),('Candidate','Start s','End s','Speaker and listener','Valence','Arousal','Flags','Review'),(70,75,75,170,80,80,240,95))
         self.tree.tag_configure('approved',foreground='#27603c');self.tree.tag_configure('flagged',foreground='#9b5111');self.tree.tag_configure('excluded',foreground='#6b6b6b')
         self.tree.bind('<<TreeviewSelect>>',self.select)
-        self.canvas=tk.Canvas(page,height=80,background='#f3f5f7',highlightthickness=0);self.canvas.pack(fill='x',pady=5)
+        self.canvas=tk.Canvas(page,height='84p',background=theme.SURFACE,highlightthickness=0);self.canvas.pack(fill='x',pady=5)
         ttk.Label(page,textvariable=self.detail,wraplength=1160).pack(anchor='w')
         ttk.Label(page,textvariable=self.evidence,wraplength=1160).pack(anchor='w',pady=4)
         form=ttk.Frame(page);form.pack(fill='x',pady=5)
-        for key,label,values,width in [('speaker','Speaker / speech',('?', 'FAN-?', 'MAN-?')+core.SPEAKERS,14),('valence','Valence',('?', '+1','0','-1'),5),('arousal','Arousal',('?', '+1','-1'),5)]:
-            ttk.Label(form,text=label).pack(side='left',padx=(0,6));ttk.Combobox(form,textvariable=self.vars[key],values=values,state='readonly',width=width).pack(side='left',padx=(0,12))
+        for key,label,width in [('speaker','Speaker and listener',22),('valence','Valence',10),('arousal','Arousal',10)]:
+            ttk.Label(form,text=label).pack(side='left',padx=(0,6))
+            combo=self.word_combo(form,key,width);combo.pack(side='left',padx=(0,12))
+            self.invalid_targets[key].append((combo,'TCombobox','Invalid.TCombobox'))
         ttk.Button(form,text='Save labels  Ctrl+S',command=self.save_labels).pack(side='left',padx=4)
         ttk.Button(form,text='Play context  F5',command=self.play).pack(side='left',padx=4)
         bounds=ttk.Frame(page);bounds.pack(fill='x',pady=4)
@@ -228,9 +257,37 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         ttk.Button(bounds,text='Apply boundaries to all tiers',command=self.boundaries).pack(side='left',padx=4)
         ttk.Button(bounds,text='Exclude selected',command=self.exclude).pack(side='left',padx=4)
         bottom=ttk.Frame(page);bottom.pack(fill='x',pady=5)
-        ttk.Label(bottom,text='Reviewer ID').pack(side='left');ttk.Entry(bottom,textvariable=self.vars['reviewer'],width=15).pack(side='left',padx=6)
-        for text,fn in [('Previous',lambda:self.next_candidate(-1)),('Next',self.next_candidate),('Save approve and next',self.approve_next),('Export approved',self.export)]:ttk.Button(bottom,text=text,command=fn).pack(side='left',padx=4)
+        ttk.Label(bottom,text='Reviewer ID').pack(side='left')
+        reviewer=ttk.Entry(bottom,textvariable=self.vars['reviewer'],width=15);reviewer.pack(side='left',padx=6)
+        self.invalid_targets['reviewer'].append((reviewer,'TEntry','Invalid.TEntry'))
+        ttk.Button(bottom,text='Approve and next',style='Accent.TButton',command=self.approve_next).pack(side='left',padx=4)
+        for text,fn in [('Previous',lambda:self.next_candidate(-1)),('Next',self.next_candidate),('Export approved',self.export)]:ttk.Button(bottom,text=text,command=fn).pack(side='left',padx=4)
+        ttk.Label(bottom,textvariable=self.approval_message,style='Error.TLabel').pack(side='left',padx=8)
         ttk.Label(page,text='Ctrl+Enter: save, approve, next • Ctrl+arrows: navigate • F6: Praat. Finish Praat before app edits or approval.\nValence and arousal remain human labels. Suggested CDS/ADS is not a validated probability.',wraplength=1100).pack(anchor='w',pady=(4,0))
+
+    def word_combo(self,parent,key,width):
+        """A read-only list showing words while the form variable keeps the stored code."""
+        words=ui_text.FIELDS[key]
+        shown=tk.StringVar(value=ui_text.show(key,self.vars[key].get()))
+        combo=ttk.Combobox(parent,textvariable=shown,values=tuple(words.values()),state='readonly',width=width)
+        combo.bind('<<ComboboxSelected>>',lambda e:self.vars[key].set(ui_text.code_for(key,shown.get())))
+        self.vars[key].trace_add('write',lambda *a:shown.set(ui_text.show(key,self.vars[key].get())))
+        combo.shown=shown
+        return combo
+
+    def mark_missing(self,keys):
+        """Outline the fields that block approval; each clears when it is changed."""
+        for key,targets in self.invalid_targets.items():
+            for widget,normal,invalid in targets:
+                try:widget.configure(style=invalid if key in keys else normal)
+                except tk.TclError:pass
+
+    def clear_missing(self,key):
+        for widget,normal,invalid in self.invalid_targets.get(key,()):
+            try:widget.configure(style=normal)
+            except tk.TclError:pass
+        if not any(str(w.cget('style')).startswith('Invalid') for targets in self.invalid_targets.values() for w,_,_ in targets):
+            self.approval_message.set('')
 
     def mark_dirty(self,*args):
         if not self.filling:
@@ -456,7 +513,8 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         for i,r,approved,flags in items:
             review='Excluded' if i in self.excluded else 'Approved' if approved else 'Needs review'
             tag='excluded' if i in self.excluded else 'approved' if approved else 'flagged' if flags else ''
-            self.tree.insert('', 'end',iid=str(i),values=(numbers[i],f'{r["start"]:.3f}',f'{r["end"]:.3f}',r['speaker_speech'],r['valence'],r['arousal'],', '.join(flags),review),tags=(tag,))
+            words=[ui_text.show(field,r[tier]) if r[tier] else '' for field,tier in (('speaker','speaker_speech'),('valence','valence'),('arousal','arousal'))]
+            self.tree.insert('', 'end',iid=str(i),values=(numbers[i],f'{r["start"]:.3f}',f'{r["end"]:.3f}',*words,', '.join(flags).replace('_',' '),review),tags=(tag,))
         ids=self.tree.get_children()
         if ids:self.tree.selection_set(selected if selected in ids else ids[0])
 
@@ -483,23 +541,16 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
         for key,tier in [('speaker','speaker_speech'),('valence','valence'),('arousal','arousal')]:self.vars[key].set(row[tier])
         self.vars['start'].set(f'{row["start"]:.6f}');self.vars['end'].set(f'{row["end"]:.6f}')
         self.filling=False;self.dirty=False
+        self.approval_message.set('');self.mark_missing(())
         self.detail.set(f'TextGrid interval {index+1} | Excerpt {row["start"]:.3f}–{row["end"]:.3f} s | Original {self.meta["source_offset"]+row["start"]:.3f}–{self.meta["source_offset"]+row["end"]:.3f} s')
-        ev=automation.evidence_for(row,self.notes)
-        descriptions=[f'{e["pair"]} ({e["source"]}, gap {e["gap_seconds"]:.2f}s)' for e in ev.get('evidence',[])[:3]]
-        self.evidence.set('Initial suggestion: '+ev['reason']+(' | '+'; '.join(descriptions) if descriptions else '')+'. Human review required.')
+        self.evidence.set(ui_text.suggestion_text(automation.evidence_for(row,self.notes)))
         self.draw(row)
         self.update_transcript_selection(row)
 
     def draw(self,row):
         a=max(0,row['start']-1);b=min(self.meta['duration'],row['end']+1)
-        x=self.samples[round(a*self.rate):round(b*self.rate)]
-        for canvas in (self.canvas,self.guided_canvas):
-            canvas.delete('all');w=max(canvas.winfo_width(),100);h=max(canvas.winfo_height(),80)
-            canvas.create_rectangle(w*(row['start']-a)/(b-a),0,w*(row['end']-a)/(b-a),h,fill='#e3edf4',outline='')
-            step=max(1,len(x)//w)
-            for k,start in enumerate(range(0,len(x),step)):
-                if k>=w:break
-                chunk=x[start:start+step];canvas.create_line(k,h/2-float(chunk.max())*h*.45,k,h/2-float(chunk.min())*h*.45,fill='#245d78')
+        self.wave_views=[waveform.draw_interval(canvas,self.samples,self.rate,a,b,row['start'],row['end'])
+                         for canvas in (self.canvas,self.guided_canvas)]
 
     def save_labels_impl(self,approve=False):
         self.require_editable();idx=self.selected_index();_,rows,_=core.load_run(self.run)
@@ -526,8 +577,23 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UI
 
     def save_labels(self):self.guard(self.save_labels_impl)
 
+    def approval_missing(self):
+        """Form keys and names of what still blocks approval, in form order."""
+        row=dict(speaker_speech=self.vars['speaker'].get(),valence=self.vars['valence'].get(),arousal=self.vars['arousal'].get())
+        names=([] if self.vars['reviewer'].get().strip() else ['reviewer ID'])+core.missing_labels(row)
+        keys={'reviewer ID':'reviewer','speaker and listener':'speaker','valence':'valence','arousal':'arousal'}
+        return [keys[n] for n in names],names
+
     def approve_next(self):
         def action():
+            self.require_editable()
+            keys,names=self.approval_missing()
+            if keys:
+                self.mark_missing(keys)
+                message='Cannot approve yet. Missing: '+', '.join(names)+'.'
+                self.approval_message.set(message);self.status.set(message)
+                self.root.bell();return
+            self.approval_message.set('')
             idx=self.save_labels_impl(approve=True)
             following=self.advance_after(idx)
             if self.autoplay.get() and following is not None:self.root.after(50,self.play)

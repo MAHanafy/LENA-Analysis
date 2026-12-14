@@ -65,7 +65,7 @@ Prepared runs open in **Guided review**. This screen presents one candidate with
 
 The form is saved automatically as a recovery copy after a short pause in editing. This copy does not change the TextGrid or approve a sample. After reopening a run, choose **Restore saved form** to recover it. A form whose audio or annotations have changed is rejected rather than applied to a different interval.
 
-**Save labels** writes the current labels without approval. **Next** and **Previous** save valid form edits before moving. Apply any boundary edits first. **Approve and next** requires all labels and a reviewer ID.
+**Save labels** writes the current labels without approval. **Next** and **Previous** save valid form edits before moving. Apply any boundary edits first. **Approve and next**, the blue button, requires all labels and a reviewer ID. Missing items are outlined in red and named beside the button; each outline clears when you fill that item.
 
 **Undo last change** restores the previous annotations and approvals from this session. If the form has unsaved edits, its first action resets that form. External changes prevent undo from replacing newer work. **Reset form** discards the recovery copy and reloads saved labels. Earlier annotation files are retained in `history` after the session ends.
 
@@ -73,9 +73,9 @@ The form is saved automatically as a recovery copy after a short pause in editin
 
 ![Review samples tab with synthetic intervals, a selected waveform, labels, reviewer ID, and approval controls](docs/images/review.jpg)
 
-Select an interval in **Review samples**. The waveform shows its boundaries and nearby context. Below it, the application displays the rule behind the initial CDS or ADS suggestion.
+Select an interval in **Review samples**. The waveform shows the target, one second of context on each side, a seconds axis, and a red playhead while audio plays. Below it, a sentence explains the automatic suggestion and the turns it rests on. Every screen shows labels in words (FAN to child, Neutral, Low); the TextGrid and exports keep the codes (FAN-CDS, 0, -1).
 
-Listen, adjust the boundaries if needed, and enter the speaker or speech label, valence, and arousal. Add a reviewer ID before clicking **Save approve and next**. Unknown labels cannot be approved.
+Listen, adjust the boundaries if needed, and enter the speaker or speech label, valence, and arousal. Add a reviewer ID before clicking **Approve and next**. Unknown labels cannot be approved.
 
 The three TextGrid tiers are `speaker_speech`, `valence`, and `arousal`. They share the same interval boundaries.
 

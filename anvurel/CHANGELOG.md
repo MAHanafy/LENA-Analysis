@@ -1,5 +1,15 @@
 # Change history
 
+## Unreleased
+
+Every screen shows labels in the same words: Guided review, the Review samples table and its lists all read "FAN to child", "Neutral", "Low" where the table showed FAN-CDS, 0 and -1. Files keep the codes. The automatic suggestion is a sentence ("Suggested: FAN to child, based on LENA's turn code on this segment ...") instead of internal codes such as LENA_target and FANtoCHN. Stage 1 boundary and confidentiality buttons read "B0 fine" to "B3 unusable" and "not sensitive".
+
+Waveforms in Guided review, Review samples, Stage 1 blocks and Stage 1 coding have a seconds axis, "target" and "context" labels (numbered targets in Stage 1), and a red playhead while audio plays.
+
+The application uses one theme: a blue primary button for Approve and next, Submit and next target and Prepare draft, a 10-point base font that Ctrl+plus, Ctrl+minus and Ctrl+0 change (saved per user), larger rows, and label buttons whose chosen value is tinted, bold and ticked. The second Next button in the Guided review footer is removed; less frequent actions sit in a second row.
+
+Approval and Stage 1 submission no longer open an error dialog for missing items. The missing fields are outlined or labelled in red with a message beside the button, and each mark clears when that field changes.
+
 ## Version 3.0.0
 
 Stage 1 coding is added to the application. The **Stage 1 blocks** tab creates a project with its own settings file (thresholds, coder roster, sampling sizes and a random seed), scans the ITS files into a block index, and lists eligible blocks with their targets and context segments. Blocks and segments can be played with or without context. Recordings are only read, and every Stage 1 file records the settings hash.

@@ -6,6 +6,9 @@ import agreement
 import assignment
 import blocks
 import stage1_labels as labels
+import theme
+import ui_text
+import waveform
 
 SHOW = ('To code', 'Started', 'Done', 'All')
 
@@ -25,6 +28,9 @@ class Stage1CodingMixin:
         self.coding_assignment, self.coding_entries, self.coding_entry = None, [], None
         self.coding_widgets = []
         self.coding_timer = labels.Timer()
+        self.coding_view = None
+        self.coding_message = tk.StringVar(value='')
+        self.coding_row_labels = {}
 
     def make_stage1_coding(self):
         page = self.coding_tab
@@ -51,7 +57,7 @@ class Stage1CodingMixin:
         self.coding_target_tree = self._stage1_table(lists, ('target', 'start', 'end', 'length', 'lena', 'suggestion', 'status'),
             ('Target', 'Start s', 'End s', 'Length s', 'LENA', 'Suggested', 'Status'), (50, 80, 80, 60, 50, 80, 70), side='right')
         self.coding_target_tree.bind('<<TreeviewSelect>>', self.coding_select_target)
-        self.coding_canvas = tk.Canvas(page, height=70, background='#f3f5f7', highlightthickness=0)
+        self.coding_canvas = tk.Canvas(page, height='80p', background=theme.SURFACE, highlightthickness=0)
         self.coding_canvas.pack(fill='x', pady=3)
         self.coding_canvas.bind('<Configure>', lambda e: self.coding_draw())
         ttk.Label(page, textvariable=self.coding_info, wraplength=1150).pack(anchor='w')
@@ -60,13 +66,15 @@ class Stage1CodingMixin:
                               ('Play target with context', lambda: self.coding_play_target(context=True)), ('Stop', self.stop_audio)):
             ttk.Button(sound, text=text, command=command).pack(side='left', padx=(0, 6))
         form = ttk.Frame(page); form.pack(fill='x')
-        def radios(row, title, key, values, reason_key=None):
-            ttk.Label(form, text=title).grid(row=row, column=0, sticky='w', padx=(0, 6), pady=2)
+        def row_label(row, title, key):
+            label = ttk.Label(form, text=title)
+            label.grid(row=row, column=0, sticky='w', padx=(0, 6), pady=2)
+            self.coding_row_labels[key] = label
+        def radios(row, title, key, values, reason_key=None, captions=None):
+            row_label(row, title, key)
             box = ttk.Frame(form); box.grid(row=row, column=1, sticky='w')
-            for value in values:
-                b = tk.Radiobutton(box, text=value, variable=self.coding_vars[key], value=value, indicatoron=False,
-                                   padx=8, pady=3, selectcolor='#dcecf5', relief='groove', borderwidth=1)
-                b.pack(side='left', padx=2); self.coding_widgets.append(b)
+            theme.choice_buttons(box, self.coding_vars[key], [((captions or {}).get(v, v), v) for v in values],
+                                 widgets=self.coding_widgets)
             if reason_key:
                 ttk.Label(box, text='Junk reason').pack(side='left', padx=(12, 4))
                 c = ttk.Combobox(box, textvariable=self.coding_vars[reason_key], values=('',) + labels.JUNK_REASONS,
@@ -75,18 +83,24 @@ class Stage1CodingMixin:
         radios(0, 'Speaker', 'speaker', labels.SPEAKER, 'speaker_junk_reason')
         radios(1, 'Register', 'register', labels.REGISTER, 'register_junk_reason')
         radios(2, 'Addressee', 'addressee', labels.ADDRESSEE)
-        radios(3, 'Boundary', 'boundary', labels.BOUNDARY)
-        ttk.Label(form, text='Boundary reasons').grid(row=4, column=0, sticky='w', padx=(0, 6), pady=2)
+        radios(3, 'Boundary', 'boundary', labels.BOUNDARY, captions=ui_text.BOUNDARY)
+        row_label(4, 'Boundary reasons', 'boundary_reasons')
         box = ttk.Frame(form); box.grid(row=4, column=1, sticky='w')
         for reason in labels.BOUNDARY_REASONS:
             c = ttk.Checkbutton(box, text=reason.replace('_', ' '), variable=self.coding_reasons[reason])
             c.pack(side='left', padx=2); self.coding_widgets.append(c)
-        radios(5, 'Confidentiality', 'confidentiality', labels.CONFIDENTIALITY)
-        ttk.Label(form, text='Notes').grid(row=6, column=0, sticky='w', padx=(0, 6), pady=2)
+        radios(5, 'Confidentiality', 'confidentiality', labels.CONFIDENTIALITY, captions=ui_text.CONFIDENTIALITY)
+        row_label(6, 'Notes', 'notes')
         notes = ttk.Entry(form, textvariable=self.coding_vars['notes'], width=90)
         notes.grid(row=6, column=1, sticky='w'); self.coding_widgets.append(notes)
-        submit = ttk.Button(page, text='Submit and next target', command=self.coding_submit)
-        submit.pack(anchor='w', pady=4); self.coding_widgets.append(submit)
+        actions = ttk.Frame(page); actions.pack(fill='x', pady=4)
+        submit = ttk.Button(actions, text='Submit and next target', style='Accent.TButton', command=self.coding_submit)
+        submit.pack(side='left'); self.coding_widgets.append(submit)
+        ttk.Label(actions, textvariable=self.coding_message, style='Error.TLabel').pack(side='left', padx=10)
+        for key, var in self.coding_vars.items():
+            var.trace_add('write', lambda *a, key=key: self.coding_clear_mark(key))
+        for var in self.coding_reasons.values():
+            var.trace_add('write', lambda *a: self.coding_clear_mark('boundary_reasons'))
         ttk.Label(page, text='Play the whole block first; the form unlocks after that. Addressee is required for gold-standard blocks. '
                   'Do not write sensitive details in notes. Blind blocks show no LENA label or suggestion until you submit.',
                   wraplength=1150).pack(anchor='w')
@@ -265,12 +279,40 @@ class Stage1CodingMixin:
             self.stage1_play(t['start'] - pad, t['end'] + pad)
         self.guard(action)
 
+    def coding_mark(self, problems):
+        """Turn the label of every form row with a problem red; it clears when that row changes."""
+        keys = set()
+        for phrase in problems:
+            for key in ('speaker', 'register', 'addressee', 'confidentiality', 'notes'):
+                if phrase.startswith(key):
+                    keys.add(key)
+            if phrase.startswith('boundary code'):
+                keys.add('boundary')
+            elif 'boundary reason' in phrase:
+                keys.add('boundary_reasons')
+        for key, label in self.coding_row_labels.items():
+            label.configure(style='Invalid.TLabel' if key in keys else 'TLabel')
+
+    def coding_clear_mark(self, key):
+        label = self.coding_row_labels.get(key)
+        if label is not None:
+            label.configure(style='TLabel')
+        if all(str(l.cget('style')) != 'Invalid.TLabel' for l in self.coding_row_labels.values()):
+            self.coding_message.set('')
+
     def coding_submit(self):
         def action():
             self.coding_ready()
             row, t = self.coding_block, self.coding_target()
             if row['block_id'] not in self.coding_played:
                 raise ValueError('Play the whole block before coding its targets.')
+            problems = labels.problems(self.coding_form(), row['split'])
+            if problems:
+                self.coding_mark(problems)
+                self.coding_message.set('Cannot submit yet. Missing or invalid: ' + ', '.join(problems) + '.')
+                self.root.bell()
+                return
+            self.coding_message.set('')
             labels.submit(self.stage1_project, self.stage1_settings, self.coding_coder.get(), row, t, self.coding_form(),
                           self.coding_mode(), labels.suggestion_for(t, self.coding_predictions), self.coding_timer.elapsed())
             records = self.coding_records()
@@ -349,25 +391,17 @@ class Stage1CodingMixin:
     def coding_draw(self):
         canvas = self.coding_canvas
         canvas.delete('all')
+        self.coding_view = None
         row = self.coding_block
         if not row:
             return
-        w, h = max(canvas.winfo_width(), 100), max(canvas.winfo_height(), 60)
         a, b = row['start_s'], row['end_s']
-        def x(t):
-            return w * (t - a) / max(b - a, 1e-6)
         selection = self.coding_target_tree.selection()
         chosen = self.coding_targets[int(selection[0])] if selection else None
-        for s in self.coding_items:
-            if s.get('codable'):
-                canvas.create_rectangle(x(s['start']), 0, x(s['end']), h, outline='#245d78' if s is chosen else '', width=2,
-                                        fill='#cfe2ef' if s is chosen else '#e3edf4')
-                canvas.create_text(x(s['start']) + 3, 3, anchor='nw', text=str(s['target_number']), fill='#245d78')
-            else:
-                canvas.create_rectangle(x(s['start']), h - 5, x(s['end']), h, fill='#b9b9b9', outline='')
         try:
-            lo, hi = blocks.envelope(row['wav_path'], a, b, points=w)
+            lo_hi = blocks.envelope(row['wav_path'], a, b, points=max(canvas.winfo_width(), 100))
         except (OSError, ValueError):
-            return
-        for k in range(len(lo)):
-            canvas.create_line(k * w / len(lo), h / 2 - hi[k] * h * .45, k * w / len(lo), h / 2 - lo[k] * h * .45, fill='#245d78')
+            lo_hi = None
+        self.coding_view = waveform.draw_block(canvas, a, b, self.coding_items, chosen, lo_hi,
+                                               codable=lambda s: s.get('codable'))
+        self.coding_view.block_id = row['block_id']

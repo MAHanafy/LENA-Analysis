@@ -5,6 +5,9 @@ from tkinter import ttk
 
 import core
 import review_tools
+import theme
+import ui_text
+import waveform
 
 
 class GuidedReviewMixin:
@@ -15,6 +18,8 @@ class GuidedReviewMixin:
         self.review_progress = tk.StringVar(value='Prepare or load a recording to begin.')
         self.autosave_after = None
         self.undo_tokens = []
+        self.wave_views = []
+        self.playhead = None
 
     def make_guided(self):
         footer = self.guided_footer = ttk.Frame(self.guided_tab)
@@ -34,7 +39,7 @@ class GuidedReviewMixin:
             if hasattr(self,'guided_recovery_label'):
                 self.guided_recovery_label.configure(wraplength=max(200,event.width-310))
         scroll.bind('<Configure>', resize)
-        ttk.Label(page, text='Listen, label, then approve', font=('Segoe UI', 16, 'bold')).pack(anchor='w')
+        ttk.Label(page, text='Listen, label, then approve', style='Heading.TLabel').pack(anchor='w')
         ttk.Label(page, textvariable=self.review_progress).pack(anchor='w', pady=(2, 6))
         self.button_bar(page, [('Load run', self.choose_run), ('Previous', lambda:self.guided_next(-1)),
             ('Next', self.guided_next), ('Review list', lambda:self.tabs.select(self.review_tab)),
@@ -46,7 +51,7 @@ class GuidedReviewMixin:
         ttk.Combobox(sound, textvariable=self.playback_speed, values=('1.0','0.85','0.75'), state='readonly', width=6).pack(side='left')
         ttk.Checkbutton(sound, text='Loop interval', variable=self.loop_audio).pack(side='left', padx=12)
         ttk.Checkbutton(sound, text='Play after Next', variable=self.autoplay).pack(side='left')
-        self.guided_canvas = tk.Canvas(page, height=95, background='#f3f5f7', highlightthickness=0)
+        self.guided_canvas = tk.Canvas(page, height='92p', background=theme.SURFACE, highlightthickness=0)
         self.guided_canvas.pack(fill='x', pady=6)
         self.guided_canvas.bind('<Configure>', self.redraw_selection)
         self.canvas.bind('<Configure>', self.redraw_selection)
@@ -54,32 +59,29 @@ class GuidedReviewMixin:
         for variable in (self.evidence,self.transcript_preview):
             label=ttk.Label(page,textvariable=variable,wraplength=900)
             label.pack(anchor='w',pady=3);self.guided_wrapped.append(label)
-        choices = [('Speaker and listener', 'speaker', [('FAN to child','FAN-CDS'),('FAN to adult','FAN-ADS'),
-            ('MAN to child','MAN-CDS'),('MAN to adult','MAN-ADS'),('FAN ?','FAN-?'),('MAN ?','MAN-?'),('Unknown','?')]),
-            ('Valence', 'valence', [('Positive','+1'),('Neutral','0'),('Negative','-1'),('Unknown','?')]),
-            ('Arousal', 'arousal', [('High','+1'),('Low','-1'),('Unknown','?')])]
-        for title, key, values in choices:
+        for title, key in [('Speaker and listener', 'speaker'), ('Valence', 'valence'), ('Arousal', 'arousal')]:
             box = ttk.LabelFrame(page, text=title, padding=5); box.pack(fill='x', pady=3)
-            for caption, value in values:
-                tk.Radiobutton(box, text=caption, variable=self.vars[key], value=value,
-                    indicatoron=False, font=('Segoe UI', 11), padx=8, pady=6,
-                    selectcolor='#dcecf5', relief='groove', borderwidth=1).pack(side='left', padx=3)
+            theme.choice_buttons(box, self.vars[key], [(word, code) for code, word in ui_text.FIELDS[key].items()])
+            self.invalid_targets[key].append((box, 'TLabelframe', 'Invalid.TLabelframe'))
         bounds = ttk.Frame(page); bounds.pack(fill='x', pady=6)
         for key, title in [('start','Start seconds'),('end','End seconds')]:
             ttk.Label(bounds, text=title).pack(side='left', padx=(0, 5))
             ttk.Entry(bounds, textvariable=self.vars[key], width=12).pack(side='left', padx=(0, 12))
         ttk.Button(bounds, text='Apply boundaries', command=self.boundaries).pack(side='left')
-        identity=ttk.Frame(footer);identity.pack(fill='x')
-        ttk.Label(identity,text='Reviewer ID').pack(side='left',padx=(0,6))
-        ttk.Entry(identity,textvariable=self.vars['reviewer'],width=18).pack(side='left')
-        self.button_bar(footer, [('Save labels', self.save_labels), ('Next', self.guided_next), ('Approve and next', self.approve_next),
-            ('Exclude interval', self.exclude), ('Undo last change', self.undo_change), ('Export approved', self.export)])
-        recovery = ttk.Frame(footer); recovery.pack(fill='x', pady=4)
-        ttk.Button(recovery, text='Restore saved form', command=self.restore_form).pack(side='left', padx=(0, 6))
-        ttk.Button(recovery, text='Reset form', command=self.reset_form).pack(side='left')
+        primary=ttk.Frame(footer);primary.pack(fill='x',pady=(2,4))
+        ttk.Label(primary,text='Reviewer ID').pack(side='left',padx=(0,6))
+        reviewer=ttk.Entry(primary,textvariable=self.vars['reviewer'],width=18);reviewer.pack(side='left',padx=(0,12))
+        self.invalid_targets['reviewer'].append((reviewer,'TEntry','Invalid.TEntry'))
+        ttk.Button(primary,text='Approve and next',style='Accent.TButton',command=self.approve_next).pack(side='left',padx=(0,6))
+        ttk.Button(primary,text='Save labels',command=self.save_labels).pack(side='left',padx=(0,6))
+        ttk.Label(primary,textvariable=self.approval_message,style='Error.TLabel').pack(side='left',padx=8)
+        recovery = ttk.Frame(footer); recovery.pack(fill='x', pady=(0,4))
+        for text, command in [('Exclude interval', self.exclude), ('Undo last change', self.undo_change),
+                              ('Export approved', self.export), ('Restore saved form', self.restore_form), ('Reset form', self.reset_form)]:
+            ttk.Button(recovery, text=text, command=command).pack(side='left', padx=(0, 6))
         self.guided_recovery_label=ttk.Label(recovery,textvariable=self.draft_status,wraplength=600)
         self.guided_recovery_label.pack(side='left',padx=12)
-        help_label=ttk.Label(page, text='FAN and MAN are LENA speaker classes. Follow your study protocol for emotion labels.\nNext saves valid form changes without approval. Ctrl+Enter approves; F5 plays context; Escape stops audio.',wraplength=900)
+        help_label=ttk.Label(page, text='FAN and MAN are LENA speaker classes (female and male adult, near). Follow your study protocol for emotion labels.\nNext saves valid form changes without approval. Ctrl+Enter approves; F5 plays context; Escape stops audio.',wraplength=900,style='Muted.TLabel')
         help_label.pack(anchor='w',pady=4);self.guided_wrapped.append(help_label)
         def bind_scroll(widget):
             if not isinstance(widget,(ttk.Entry,ttk.Combobox)):
@@ -191,6 +193,13 @@ class GuidedReviewMixin:
     def stop_audio(self):
         import winsound
         winsound.PlaySound(None, 0)
+        if self.playhead is not None:
+            self.playhead.stop()
+
+    def start_playhead(self, views, t0, t1, speed=1., loop=False):
+        if self.playhead is None:
+            self.playhead = waveform.Playhead(self.root)
+        self.playhead.start(views, t0, t1, speed, loop)
 
     def play_range(self, start, end, context=0., loop=False):
         import winsound
@@ -199,6 +208,8 @@ class GuidedReviewMixin:
         flags = winsound.SND_FILENAME | winsound.SND_ASYNC
         if loop:flags |= winsound.SND_LOOP
         winsound.PlaySound(str(path), flags)
+        self.start_playhead(self.wave_views, max(0., start - context), min(self.meta['duration'], end + context),
+                            float(self.playback_speed.get()), loop)
 
     def play_interval(self):
         def action():

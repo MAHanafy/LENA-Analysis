@@ -160,6 +160,21 @@ class CodingTabTests(Project):
         a.coding_show.set('Started'); a.coding_refresh()
         self.assertEqual(len(a.coding_tree.get_children()), 1)
 
+    def test_incomplete_form_is_marked_in_place(self):
+        a = self.application
+        self.open_block('CI40'); a.coding_play_block()
+        self.fill(speaker='', boundary='B2', boundary_reasons=[])
+        a.coding_submit()
+        self.assertEqual(self.errors, [])
+        self.assertIn('Missing or invalid: speaker', a.coding_message.get())
+        styles = {key: str(label.cget('style')) for key, label in a.coding_row_labels.items()}
+        self.assertEqual(styles['speaker'], 'Invalid.TLabel')
+        self.assertEqual(styles['boundary_reasons'], 'Invalid.TLabel')
+        self.assertEqual(styles['register'], 'TLabel')
+        self.assertEqual(labels.read(self.project, 'C03'), [])
+        self.fill(speaker='FAN', boundary='B2', boundary_reasons=['noise'])
+        self.assertEqual(a.coding_message.get(), '')
+
     def test_queue_window_lists_flagged_items(self):
         a = self.application
         self.open_block('CI40'); a.coding_play_block()

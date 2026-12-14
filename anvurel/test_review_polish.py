@@ -133,10 +133,16 @@ class MessageTests(DesktopCase):
         a = self.application
         a.vars['speaker'].set('FAN-?'); a.vars['valence'].set('?'); a.vars['arousal'].set('+1')
         a.approve_next()
-        self.assertEqual(self.errors, ['Cannot approve yet. Missing: reviewer ID, speaker and listener, valence.'])
+        self.assertEqual(self.errors, [])  # shown in place, not in a dialog
+        self.assertEqual(a.approval_message.get(), 'Cannot approve yet. Missing: reviewer ID, speaker and listener, valence.')
+        marked = {key for key, targets in a.invalid_targets.items()
+                  if all(str(w.cget('style')).startswith('Invalid') for w, _, _ in targets)}
+        self.assertEqual(marked, {'reviewer', 'speaker', 'valence'})
         self.label(); a.vars['arousal'].set('?')
         a.approve_next()
-        self.assertEqual(self.errors[-1], 'Cannot approve yet. Missing: arousal.')
+        self.assertEqual(a.approval_message.get(), 'Cannot approve yet. Missing: arousal.')
+        a.vars['arousal'].set('-1')
+        self.assertEqual(a.approval_message.get(), '')
         self.assertEqual(core.load_run(self.run)[2], {})
 
     def test_core_approval_names_missing_items(self):

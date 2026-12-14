@@ -65,7 +65,7 @@ class GuidedLayoutTests(Fixture):
         transcripts.import_transcript(self.run, source)
         a = self.application
         a.load_transcript_for_run()
-        expected = {'Save labels', 'Approve and next', 'Next', 'Exclude interval', 'Undo last change',
+        expected = {'Save labels', 'Approve and next', 'Exclude interval', 'Undo last change',
                     'Export approved', 'Restore saved form', 'Reset form'}
         for width, height in ((1000,700), (1280,800)):
             with self.subTest(size=(width,height)):
