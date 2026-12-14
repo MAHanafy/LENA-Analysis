@@ -256,7 +256,7 @@ class TabTests(Project):
         with wave.open(self.played[-1], 'rb') as clip:
             row = a.stage1_block
             self.assertAlmostEqual(clip.getnframes() / RATE, row['end_s'] - row['start_s'], places=3)
-        self.assertTrue(Path(self.played[-1]).is_relative_to(fresh))
+        self.assertTrue(Path(self.played[-1]).is_relative_to(fresh.resolve()), "playback copies stay in the project cache")
         self.assertEqual(self.errors, [])
 
     def test_open_project_and_threshold_validation(self):
