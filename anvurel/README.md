@@ -2,7 +2,7 @@
 
 Assisted Naturalistic Vocal Utterance Review and Emotion Labeling
 
-Version 3.0.0
+Version 3.1.0
 
 ANVUREL is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
 
@@ -10,9 +10,11 @@ The application can process folders, suggest CDS or ADS labels from conversation
 
 The screenshots below show generated tones and artificial ITS metadata. Their labels illustrate the controls and have no research interpretation.
 
+Ctrl+plus and Ctrl+minus change the text size and Ctrl+0 restores it. The size is saved for each Windows user. The blue button on each screen is the main action.
+
 ## Installation
 
-For team use, get `ANVUREL-Setup-3.0.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
+For team use, get `ANVUREL-Setup-3.1.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
 
 The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ANVUREL saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
 
@@ -57,9 +59,9 @@ If a source file changes, create a new batch. When a completed run is missing, i
 
 ## Guided review
 
-![Guided review with synthetic audio, draft text, large label buttons, and approval controls](docs/images/guided.jpg)
+![Guided review with a synthetic waveform, the suggestion sentence, ticked label buttons, and approval controls](docs/images/guided.jpg)
 
-Prepared runs open in **Guided review**. This screen presents one candidate with large buttons for speaker, listener, valence, and arousal. **Review list** opens the detailed table when you need to inspect several intervals. The reviewer ID clears when you prepare or open a different run. Enter it again before approving samples; this prevents a second reviewer on a shared computer from using the previous reviewer's ID by mistake.
+Prepared runs open in **Guided review**. This screen presents one candidate with large buttons for speaker, listener, valence, and arousal. The chosen button in each group is tinted, bold, and ticked. **Review list** opens the detailed table when you need to inspect several intervals. The reviewer ID clears when you prepare or open a different run. Enter it again before approving samples; this prevents a second reviewer on a shared computer from using the previous reviewer's ID by mistake.
 
 **Play interval** plays the selection. You can loop it or choose 0.85 or 0.75 playback speed; slower playback uses Praat duration manipulation to preserve pitch. **Play context** includes one second before and after the selection. Press Escape or click **Stop** to stop playback.
 
@@ -71,7 +73,7 @@ The form is saved automatically as a recovery copy after a short pause in editin
 
 ## Review the draft
 
-![Review samples tab with synthetic intervals, a selected waveform, labels, reviewer ID, and approval controls](docs/images/review.jpg)
+![Review samples tab with synthetic intervals labelled in words, one approved row, a waveform with a seconds axis, and approval controls](docs/images/review.jpg)
 
 Select an interval in **Review samples**. The waveform shows the target, one second of context on each side, a seconds axis, and a red playhead while audio plays. Below it, a sentence explains the automatic suggestion and the turns it rests on. Every screen shows labels in words (FAN to child, Neutral, Low); the TextGrid and exports keep the codes (FAN-CDS, 0, -1).
 
@@ -139,7 +141,7 @@ Transcript text remains a draft. Listen to confirm its words and timing. Import 
 
 ## Compare reviewers
 
-![Comparison of two artificial reviews with a deliberate valence disagreement and shifted boundary](docs/images/comparison.jpg)
+![Comparison of two artificial reviews showing agreement by tier and the spans that still need review](docs/images/comparison.jpg)
 
 Use separate copies of a prepared run for independent annotation. In **Compare reviewers**, select the two review folders and click **Compare reviews**. The excerpts must have identical audio checksums, source offsets, durations, and groups. Comparing a folder with itself is rejected.
 
