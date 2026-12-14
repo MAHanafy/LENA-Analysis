@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import tempfile
 import unittest
 import wave
@@ -15,6 +16,9 @@ import core
 class Fixture(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
+        # Desktop tests save preferences on close; keep them away from the real per-user file.
+        settings=patch.dict(os.environ,{'ANVUREL_SETTINGS':str(self.root/'user_settings'/'settings.json')})
+        settings.start();self.addCleanup(settings.stop)
         self.source=self.root/'NH'/'synthetic.wav';self.source.parent.mkdir()
         self.rate=16000
         x=np.zeros(self.rate*6)

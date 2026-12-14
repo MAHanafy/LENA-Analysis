@@ -170,6 +170,17 @@ def signature(row):
 def valid(row):
     return row['speaker_speech'] in SPEAKERS and row['valence'] in ('+1', '0', '-1') and row['arousal'] in ('+1', '-1')
 
+def missing_labels(row):
+    """Name the labels that still block approval, in form order."""
+    missing = []
+    if row['speaker_speech'] not in SPEAKERS:
+        missing.append('speaker and listener')
+    if row['valence'] not in ('+1', '0', '-1'):
+        missing.append('valence')
+    if row['arousal'] not in ('+1', '-1'):
+        missing.append('arousal')
+    return missing
+
 def features(path, rows):
     rate, x = mono_audio(path)
     result = []
@@ -238,10 +249,9 @@ def load_run(run):
 
 def approve(run, index, reviewer):
     meta, rows, reviews = load_run(run)
-    if not reviewer.strip():
-        raise ValueError('Enter a reviewer name or ID.')
-    if not valid(rows[index]):
-        raise ValueError('Complete all three labels before approving.')
+    missing = ([] if reviewer.strip() else ['reviewer ID']) + missing_labels(rows[index])
+    if missing:
+        raise ValueError('Cannot approve yet. Missing: ' + ', '.join(missing) + '.')
     reviews[signature(rows[index])] = dict(reviewer=reviewer.strip(), approved_utc=now())
     save_json(Path(run) / 'reviews.json', reviews)
     log_event(run, 'approved', interval=index+1, reviewer=reviewer.strip(), signature=signature(rows[index]))
@@ -299,9 +309,11 @@ def _write_export(run, dest, meta, rows, reviews, selected):
             reviewer=review['reviewer'], approved_utc=review['approved_utc'], clip_path=str(clip.relative_to(dest))))
         counts[(speaker, valence, arousal)] = counts.get((speaker, valence, arousal), 0) + 1
     write_csv(dest / 'manifest.csv', manifest, list(manifest[0]))
-    coverage = [dict(speaker_speech=s, valence=v, arousal=a, target_16=v != '0', count=counts.get((s,v,a),0))
+    # non_neutral_valence marks the 16 target combinations (positive or negative valence);
+    # the 8 neutral-valence combinations are listed for completeness.
+    coverage = [dict(speaker_speech=s, valence=v, arousal=a, non_neutral_valence=v != '0', count=counts.get((s,v,a),0))
                 for s,v,a in itertools.product(SPEAKERS, ('+1','-1','0'), ('+1','-1'))]
-    write_csv(dest / 'coverage.csv', coverage, ['speaker_speech','valence','arousal','target_16','count'])
+    write_csv(dest / 'coverage.csv', coverage, ['speaker_speech','valence','arousal','non_neutral_valence','count'])
     measured = features(run / 'excerpt.wav', [row for _, row in selected])
     for measurement, (i, _) in zip(measured, selected):
         measurement['interval'] = i + 1
@@ -318,7 +330,7 @@ def log_event(run, action, **fields):
     with (Path(run) / 'activity.jsonl').open('a',encoding='utf-8') as f:
         f.write(json.dumps(dict(utc=now(),action=action,**fields))+'\n')
 
-def save_annotations(run, rows, expected_hash=None, action='labels_saved'):
+def save_annotations(run, rows, expected_hash=None, action='labels_saved', **event):
     """Back up and replace only the version the reviewer actually loaded."""
     run = Path(run)
     path = run / 'annotations.TextGrid'
@@ -337,7 +349,7 @@ def save_annotations(run, rows, expected_hash=None, action='labels_saved'):
         if expected_hash and digest(path) != expected_hash:
             raise ValueError('TextGrid changed during save. Reload before saving.')
         candidate.replace(path)
-        log_event(run, action)
+        log_event(run, action, **event)
     finally:
         candidate.unlink(missing_ok=True)
 
@@ -354,12 +366,23 @@ def backup_annotations(run):
 
 def set_boundaries(run, index, start, end, expected_hash=None, labels=None):
     meta,rows,_ = load_run(run)
-    if not (math.isfinite(start) and math.isfinite(end) and 0<=start<end<=meta['duration']):
-        raise ValueError('Invalid interval boundaries.')
-    if index==0 and abs(start)>1e-7 or index==len(rows)-1 and abs(end-meta['duration'])>1e-7:
-        raise ValueError('Outer boundaries must stay at 0 and the excerpt duration.')
-    if index and start<=rows[index-1]['start'] or index+1<len(rows) and end>=rows[index+1]['end']:
-        raise ValueError('The change would swallow a neighbouring interval. Split or merge explicitly instead.')
+    duration = meta['duration']
+    if not (math.isfinite(start) and math.isfinite(end)):
+        raise ValueError('Start and end must be numbers of seconds.')
+    if start >= end:
+        raise ValueError(f'Start ({start:.3f} s) must be earlier than end ({end:.3f} s).')
+    if start < 0 or end > duration:
+        raise ValueError(f'Boundaries must stay inside the excerpt, from 0 to {duration:.3f} s.')
+    if index==0 and abs(start)>1e-7:
+        raise ValueError('This is the first interval of the excerpt, so its start must stay at 0 s.')
+    if index==len(rows)-1 and abs(end-duration)>1e-7:
+        raise ValueError(f'This is the last interval of the excerpt, so its end must stay at {duration:.3f} s.')
+    if index and start<=rows[index-1]['start']:
+        raise ValueError(f'Start ({start:.3f} s) must be later than {rows[index-1]["start"]:.3f} s, where the previous interval starts. '
+                         'Moving it further would remove that interval; merge intervals in Praat instead.')
+    if index+1<len(rows) and end>=rows[index+1]['end']:
+        raise ValueError(f'End ({end:.3f} s) must be earlier than {rows[index+1]["end"]:.3f} s, where the next interval ends. '
+                         'Moving it further would remove that interval; merge intervals in Praat instead.')
     rows[index].update(start=start,end=end)
     if labels:
         rows[index].update({t:labels[t] for t in TIERS})

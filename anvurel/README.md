@@ -2,7 +2,7 @@
 
 Assisted Naturalistic Vocal Utterance Review and Emotion Labeling
 
-Version 2.5.0
+Version 2.5.1
 
 ANVUREL is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
 
@@ -12,7 +12,7 @@ The screenshots below show generated tones and artificial ITS metadata. Their la
 
 ## Installation
 
-For team use, get `ANVUREL-Setup-2.5.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
+For team use, get `ANVUREL-Setup-2.5.1.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
 
 The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ANVUREL saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
 
@@ -88,7 +88,9 @@ The three TextGrid tiers are `speaker_speech`, `valence`, and `arousal`. They sh
 
 Apply your study's coding protocol when assigning these values. FAN and MAN are adult speech classes imported from LENA metadata, rather than individual speaker identities. CDS means child directed speech; ADS means adult directed speech. CHN refers to the key child's vocalizations in the metadata.
 
-Use **Apply boundaries to all tiers** after entering start or end times. Shared neighboring boundaries move together, and the current form labels are saved with the change. **Exclude selected** clears the interval's labels while retaining the audio and a TextGrid backup.
+Use **Apply boundaries to all tiers** after entering start or end times. Shared neighboring boundaries move together, and the current form labels are saved with the change. Times are in seconds. If a change is refused, the message says why: start after end, outside the excerpt, or a move that would remove a neighbouring interval. **Exclude selected** asks for confirmation, then clears the interval's labels while retaining the audio and a TextGrid backup, and moves to the next candidate that still needs review. **Undo last change** restores an exclusion. If approval is refused, the message lists what is missing (reviewer ID, speaker and listener, valence, or arousal). When every candidate is approved or excluded, ANVUREL says so instead of starting again at the first candidate.
+
+The **Interval** column numbers the candidates of the run 1, 2, 3 in time order. Excluded intervals keep their number. The selected candidate's TextGrid interval number, which export file names use, appears above the waveform.
 
 | Control | Action |
 | --- | --- |
@@ -97,7 +99,7 @@ Use **Apply boundaries to all tiers** after entering start or end times. Shared 
 | **Ctrl+Enter** | Save, approve under the entered reviewer ID, and select the next candidate |
 | **Ctrl+Left** or **Ctrl+Right** | Select the previous or next candidate |
 | **F6** | Open the selection in Praat |
-| **Show** | Filter the list by review status or place flagged intervals first |
+| **Show** | Filter the list by review status (Needs review, Approved, Excluded) or place flagged intervals first |
 | **Play after Next** | Play context when moving to another candidate |
 
 An approval applies to the exact boundaries and labels that were reviewed. Changing them invalidates that approval. External file changes leave unsaved form edits in place; choosing **Reload** discards those edits. Earlier TextGrids are kept in the run's `history` folder.
@@ -190,7 +192,7 @@ By default, runs are saved under `outputs/anvurel/automation_runs` in the reposi
 
 Click **Export approved** after reviewing the intervals you want to use. Each export is written to a new folder. It contains only approved clips, their labels and approval records, coverage counts, and measurements for those clips. It does not copy the full excerpt, draft TextGrid, suggestions, all interval quality flags, transcript source file, or original recording paths. The source WAV and ITS files are left unchanged.
 
-Coverage includes 16 combinations of speaker class, speech type, positive or negative valence, and arousal. Eight further combinations use neutral valence. Categories with no approved clips have a count of zero. The source WAV and ITS files are left unchanged.
+`coverage.csv` lists all 24 combinations of speaker class, speech type, valence, and arousal with the number of approved clips in each. The `non_neutral_valence` column is `True` for the 16 target combinations with positive or negative valence and `False` for the 8 with neutral valence (this column was called `target_16` before version 2.5.1). Categories with no approved clips have a count of zero. The source WAV and ITS files are left unchanged.
 
 When a transcript is attached, `transcript_segments.csv` maps cues to approved clips. Text is included only when the complete cue falls inside one approved clip. For partial cues, the time mapping remains but the text field is blank, because the cue may contain words from audio outside the approved clip.
 
@@ -204,7 +206,7 @@ Since version 2.4.1, running the automated checks on a computer where ANVUREL is
 
 ## Working with a team
 
-Each researcher can install ANVUREL on their own Windows computer, or use an installation on a shared computer. Keep source recordings in an agreed location and use separate run folders for independent raters. Choose an output folder covered by your institution's backup and data handling rules. The default local app data folder may not be backed up. The output folder and Praat path persist between app sessions for the current Windows user. Reviewer IDs do not persist across restarts or run changes.
+Each researcher can install ANVUREL on their own Windows computer, or use an installation on a shared computer. Keep source recordings in an agreed location and use separate run folders for independent raters. Choose an output folder covered by your institution's backup and data handling rules. The default local app data folder may not be backed up. The output folder and Praat path persist between app sessions for the current Windows user. If a saved folder or Praat executable no longer exists, the field starts blank with a note to choose it again. Reviewer IDs do not persist across restarts or run changes.
 
 Use one active reviewer per run folder. A queue lock allows one preparation worker per batch, but the application has no shared account system or simultaneous annotation service. Reviewed folders and exports can be shared through your team's approved storage.
 

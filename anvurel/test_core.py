@@ -39,7 +39,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(w.readframes(w.getnframes()),self.samples[36000:52000].tobytes())
         with (dest/'coverage.csv').open(encoding='utf-8-sig') as f:
             coverage=list(csv.DictReader(f))
-        self.assertEqual(sum(x['target_16']=='True' for x in coverage),16)
+        self.assertEqual(sum(x['non_neutral_valence']=='True' for x in coverage),16)
         self.assertEqual(sum(int(x['count']) for x in coverage),1)
         for private_file in ('excerpt.wav','reviewed.TextGrid','run.json','reviews.json','suggestions.json','transcript.json'):
             self.assertFalse((dest/private_file).exists(),private_file)

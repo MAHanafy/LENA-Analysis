@@ -31,17 +31,33 @@ def data_dir():
     return BASE.parent/'outputs'/'anvurel'
 
 DATA_DIR=data_dir()
-SETTINGS_PATH=Path(os.environ.get('LOCALAPPDATA',Path.home()/'AppData'/'Local'))/'ANVUREL'/'settings.json'
+SETTINGS_ENV='ANVUREL_SETTINGS'
+MISSING_HINTS={'output':'Previous folder not found, choose again.',
+               'praat':'Previous Praat executable not found, choose again.'}
+
+def settings_path():
+    """Per-user preferences file. ANVUREL_SETTINGS points it elsewhere, which the tests use."""
+    override=os.environ.get(SETTINGS_ENV,'').strip()
+    if override:return Path(override)
+    return Path(os.environ.get('LOCALAPPDATA',Path.home()/'AppData'/'Local'))/'ANVUREL'/'settings.json'
 
 def load_settings():
     """Load workstation preferences without retaining reviewer identities."""
     try:
-        value=json.loads(SETTINGS_PATH.read_text(encoding='utf-8'))
+        value=json.loads(settings_path().read_text(encoding='utf-8'))
         if not isinstance(value,dict):return {}
         return {key:value[key] for key in ('output','praat')
                 if isinstance(value.get(key),str) and value[key].strip()}
     except (OSError,ValueError,TypeError):
         return {}
+
+def split_saved_paths(saved):
+    """Separate saved paths that still exist from those that were moved or deleted."""
+    checks={'output':Path.is_dir,'praat':Path.is_file}
+    usable,missing={},{}
+    for key,value in saved.items():
+        (usable if checks[key](Path(value)) else missing)[key]=value
+    return usable,missing
 
 class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
     def __init__(self,root):
@@ -55,18 +71,25 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         self.focused_index=None
         self.praat_process,self.batch_path=None,None
         self.praat_baseline=None;self.praat_completion=None;self.praat_script_name='';self.praat_backup=None
-        saved=load_settings()
-        defaults={'source':'','its':'','output':saved.get('output',str(DATA_DIR/'automation_runs')),
-            'praat':saved.get('praat',str(BASE/'tools'/'Praat.exe')),'group':'Auto','offset':'0','length':'300',
+        saved,missing=split_saved_paths(load_settings())
+        defaults={'source':'','its':'',
+            'output':'' if 'output' in missing else saved.get('output',str(DATA_DIR/'automation_runs')),
+            'praat':'' if 'praat' in missing else saved.get('praat',str(BASE/'tools'/'Praat.exe')),'group':'Auto','offset':'0','length':'300',
             'reviewer':'','speaker':'?','valence':'?','arousal':'?','start':'','end':'',
             'folder':'','batch_group':'Auto','batch_mode':'first','filter':'Needs review'}
         self.vars={k:tk.StringVar(value=v) for k,v in defaults.items()}
+        self.hints={key:tk.StringVar(value=MISSING_HINTS[key] if key in missing else '') for key in MISSING_HINTS}
+        for key in self.hints:
+            self.vars[key].trace_add('write',lambda *args,key=key:self.vars[key].get().strip() and self.hints[key].set(''))
+        self.excluded=set()
         self.init_guided()
         self.init_transcripts(DATA_DIR/'models')
         self.init_comparison()
         self.refine=tk.BooleanVar(value=True);self.suggest=tk.BooleanVar(value=True)
         self.autoplay=tk.BooleanVar(value=False);self.autoreload=tk.BooleanVar(value=True)
-        self.status=tk.StringVar(value='Select a recording or scan a folder. Processing stays local.')
+        self.status=tk.StringVar(value='Select a recording or scan a folder. Processing stays local.' if not missing else
+            'The saved '+' and '.join({'output':'output folder','praat':'Praat executable'}[k] for k in sorted(missing))+
+            ' no longer exist'+('s' if len(missing)==1 else '')+'. Choose again on the Prepare recording tab.')
         self.detail=tk.StringVar(value='Select a candidate to hear its context and review its labels.')
         self.evidence=tk.StringVar(value='No automatic valence or arousal model is included in this release.')
         root.title('ANVUREL Annotation Assistant '+automation.VERSION)
@@ -103,10 +126,9 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
 
     def save_settings(self):
         try:
-            SETTINGS_PATH.parent.mkdir(parents=True,exist_ok=True)
-            core.save_json(SETTINGS_PATH,{
-                'output':self.vars['output'].get().strip(),
-                'praat':self.vars['praat'].get().strip()})
+            path=settings_path();path.parent.mkdir(parents=True,exist_ok=True)
+            values={key:self.vars[key].get().strip() for key in ('output','praat')}
+            core.save_json(path,{key:value for key,value in values.items() if value})
         except (OSError,ValueError) as error:
             self.status.set('Preferences could not be saved: '+str(error))
 
@@ -132,6 +154,8 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         ttk.Label(parent,text=label).grid(row=row,column=0,sticky='w',padx=(0,8),pady=5)
         ttk.Entry(parent,textvariable=self.vars[key]).grid(row=row,column=1,sticky='ew',pady=5)
         ttk.Button(parent,text='Browse',command=lambda:self.browse(key,kind)).grid(row=row,column=2,padx=(8,0))
+        if key in self.hints:
+            ttk.Label(parent,textvariable=self.hints[key],foreground='#9b5111').grid(row=row,column=3,sticky='w',padx=(8,0))
         parent.columnconfigure(1,weight=1)
 
     def button_bar(self,parent,buttons):
@@ -179,12 +203,12 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         self.button_bar(page,[('Load run',self.choose_run),('Open selection in Praat',self.praat),('Finish and save Praat',self.finish_praat),('Reload',self.reload),('Align to speaker tier',self.align),('Run folder',self.folder)])
         filters=ttk.Frame(page);filters.pack(fill='x',pady=5)
         ttk.Label(filters,text='Show').pack(side='left',padx=(0,6))
-        combo=ttk.Combobox(filters,textvariable=self.vars['filter'],values=('Needs review','Flagged first','All','Approved'),state='readonly',width=18)
+        combo=ttk.Combobox(filters,textvariable=self.vars['filter'],values=('Needs review','Flagged first','All','Approved','Excluded'),state='readonly',width=18)
         combo.pack(side='left');combo.bind('<<ComboboxSelected>>',lambda e:self.render())
         ttk.Checkbutton(filters,text='Auto reload saved TextGrid',variable=self.autoreload).pack(side='left',padx=12)
         ttk.Checkbutton(filters,text='Play after Next',variable=self.autoplay).pack(side='left',padx=8)
         self.tree=self.table(page,('interval','start','end','speaker','valence','arousal','flags','review'),('Interval','Start s','End s','Speaker / speech','Valence','Arousal','Flags','Review'),(55,75,75,125,60,60,260,95))
-        self.tree.tag_configure('approved',foreground='#27603c');self.tree.tag_configure('flagged',foreground='#9b5111')
+        self.tree.tag_configure('approved',foreground='#27603c');self.tree.tag_configure('flagged',foreground='#9b5111');self.tree.tag_configure('excluded',foreground='#6b6b6b')
         self.tree.bind('<<TreeviewSelect>>',self.select)
         self.canvas=tk.Canvas(page,height=80,background='#f3f5f7',highlightthickness=0);self.canvas.pack(fill='x',pady=5)
         ttk.Label(page,textvariable=self.detail,wraplength=1160).pack(anchor='w')
@@ -233,6 +257,7 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
     def prepare(self):
         def action():
             args={k:v.get() for k,v in self.vars.items()};refine,suggest=self.refine.get(),self.suggest.get()
+            self.require_output()
             self.save_settings()
             self.status.set('Preparing excerpt, suggestions, quality flags and Praat measurements...')
             def task():
@@ -245,6 +270,7 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
     def scan_folder(self):
         def action():
             folder,output=self.vars['folder'].get(),self.vars['output'].get()
+            self.require_output()
             self.save_settings()
             self.work(lambda:self.events.put(('scan',batch.scan(folder,output))))
             self.status.set('Scanning headers and WAV/ITS pairs...')
@@ -253,6 +279,7 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
     def prepare_batch(self):
         def action():
             args={k:v.get() for k,v in self.vars.items()};refine,suggest=self.refine.get(),self.suggest.get()
+            self.require_output()
             def task():
                 path=batch.create(args['folder'],args['output'],chunk=float(args['length']),mode=args['batch_mode'],group=args['batch_group'],refine=refine,suggest=suggest)
                 self.events.put(('batch_path',path));self.run_batch_task(path)
@@ -304,6 +331,9 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         except queue.Empty:pass
         self.root.after(300,self.poll)
 
+    def require_output(self):
+        if not self.vars['output'].get().strip():raise ValueError('Choose an output folder first (Browse next to Output folder).')
+
     def require_run(self):
         if self.run is None:raise ValueError('Prepare or load a run first.')
 
@@ -348,12 +378,59 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         self.rate,self.samples=core.mono_audio(self.run/'excerpt.wav')
         self.filling=True
         for key,value in [('source',self.meta['source']),('its',self.meta.get('its_source') or ''),('group',self.meta['group']),('offset',str(self.meta['source_offset']))]:self.vars[key].set(value)
+        self.excluded=self.read_excluded()
         self.filling=False;self.dirty=False;self.render()
         self.load_transcript_for_run()
-        approved=sum(core.valid(r) and core.signature(r) in self.reviews for r in self.rows)
-        count=sum(any(r[t] for t in core.TIERS) for r in self.rows)
+        approved=sum(self.is_approved(r) for r in self.rows)
+        count=sum(self.is_candidate(r) for r in self.rows)
+        excluded=f' | {len(self.excluded)} excluded' if self.excluded else ''
         self.review_progress.set(f'{approved} of {count} candidates approved. Unknown labels remain for review.')
-        self.status.set(f'{self.run.name} | {self.meta["group"]} | {count} candidates | {approved} approved | source offset {self.meta["source_offset"]:.3f} s')
+        self.status.set(f'{self.run.name} | {self.meta["group"]} | {count} candidates | {approved} approved{excluded} | source offset {self.meta["source_offset"]:.3f} s')
+
+    @staticmethod
+    def is_candidate(row):return any(row[t] for t in core.TIERS)
+
+    def is_approved(self,row):return core.valid(row) and core.signature(row) in self.reviews
+
+    def read_excluded(self):
+        """Intervals excluded in the app whose labels are still empty (an undo brings them back)."""
+        indices=set()
+        try:
+            with (self.run/'activity.jsonl').open(encoding='utf-8') as stream:
+                for line in stream:
+                    try:event=json.loads(line)
+                    except ValueError:continue
+                    if isinstance(event,dict) and event.get('action')=='excluded' and isinstance(event.get('interval'),int):
+                        indices.add(event['interval']-1)
+        except OSError:
+            return set()
+        return {i for i in indices if 0<=i<len(self.rows) and not self.is_candidate(self.rows[i])}
+
+    def display_numbers(self):
+        """Number reviewable intervals 1, 2, 3 in time order; excluded ones keep their number."""
+        order=[i for i,r in enumerate(self.rows) if self.is_candidate(r) or i in self.excluded]
+        return {i:n for n,i in enumerate(order,1)}
+
+    def pending(self):
+        return [i for i,r in enumerate(self.rows) if self.is_candidate(r) and not self.is_approved(r)]
+
+    def advance_after(self,index):
+        """Select the next candidate that still needs review, or report that none are left."""
+        pending=self.pending()
+        if not pending:
+            self.all_reviewed();return None
+        target=str(next((i for i in pending if i>index),pending[0]))
+        if target not in self.tree.get_children():
+            self.vars['filter'].set('Needs review');self.render()
+        self.tree.selection_set(target);self.tree.see(target)
+        return int(target)
+
+    def all_reviewed(self):
+        approved=sum(self.is_approved(r) for r in self.rows)
+        message=(f'All candidates reviewed: {approved} approved'+(f', {len(self.excluded)} excluded' if self.excluded else '')+
+                 '. Choose Export approved when you are ready.')
+        self.review_progress.set(message);self.status.set(message)
+        self.show_info('All candidates reviewed',message)
 
     def render(self):
         if self.run is None:return
@@ -361,16 +438,20 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
             self.status.set('Save or reload edits before changing the review filter.');return
         selected=self.tree.selection();selected=selected[0] if selected else None
         self.tree.delete(*self.tree.get_children());items=[]
+        show=self.vars['filter'].get();numbers=self.display_numbers()
         for i,r in enumerate(self.rows):
-            if not any(r[t] for t in core.TIERS):continue
-            approved=core.valid(r) and core.signature(r) in self.reviews
+            excluded=i in self.excluded
+            if (show=='Excluded')!=excluded or not excluded and not self.is_candidate(r):continue
+            approved=self.is_approved(r)
             flags=sorted(set(self.quality.get(i,{}).get('flags',[])+automation.evidence_for(r,self.notes).get('flags',[])))
-            if self.vars['filter'].get()=='Needs review' and approved:continue
-            if self.vars['filter'].get()=='Approved' and not approved:continue
+            if show=='Needs review' and approved:continue
+            if show=='Approved' and not approved:continue
             items.append((i,r,approved,flags))
-        if self.vars['filter'].get()=='Flagged first':items.sort(key=lambda x:(not bool(x[3]),x[0]))
+        if show=='Flagged first':items.sort(key=lambda x:(not bool(x[3]),x[0]))
         for i,r,approved,flags in items:
-            self.tree.insert('', 'end',iid=str(i),values=(i+1,f'{r["start"]:.3f}',f'{r["end"]:.3f}',r['speaker_speech'],r['valence'],r['arousal'],', '.join(flags),'Approved' if approved else 'Needs review'),tags=('approved' if approved else 'flagged' if flags else '',))
+            review='Excluded' if i in self.excluded else 'Approved' if approved else 'Needs review'
+            tag='excluded' if i in self.excluded else 'approved' if approved else 'flagged' if flags else ''
+            self.tree.insert('', 'end',iid=str(i),values=(numbers[i],f'{r["start"]:.3f}',f'{r["end"]:.3f}',r['speaker_speech'],r['valence'],r['arousal'],', '.join(flags),review),tags=(tag,))
         ids=self.tree.get_children()
         if ids:self.tree.selection_set(selected if selected in ids else ids[0])
 
@@ -388,14 +469,16 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
             self.status.set('Unsaved edits retained. Save or Reload before selecting another candidate.');return
         self.focused_index=index
         self.stop_audio()
-        candidates=[i for i,r in enumerate(self.rows) if any(r[t] for t in core.TIERS)]
-        approved=sum(core.valid(r) and core.signature(r) in self.reviews for r in self.rows)
-        if index in candidates:self.review_progress.set(f'Candidate {candidates.index(index)+1} of {len(candidates)} | {approved} approved')
+        numbers=self.display_numbers()
+        approved=sum(self.is_approved(r) for r in self.rows)
+        excluded=f' | {len(self.excluded)} excluded' if self.excluded else ''
+        done='All candidates reviewed | ' if not self.pending() else ''
+        if index in numbers:self.review_progress.set(f'{done}Candidate {numbers[index]} of {len(numbers)} | {approved} approved{excluded}'+(' | this one is excluded' if index in self.excluded else ''))
         row=self.rows[index];self.filling=True
         for key,tier in [('speaker','speaker_speech'),('valence','valence'),('arousal','arousal')]:self.vars[key].set(row[tier])
         self.vars['start'].set(f'{row["start"]:.6f}');self.vars['end'].set(f'{row["end"]:.6f}')
         self.filling=False;self.dirty=False
-        self.detail.set(f'Excerpt {row["start"]:.3f}–{row["end"]:.3f} s | Original {self.meta["source_offset"]+row["start"]:.3f}–{self.meta["source_offset"]+row["end"]:.3f} s')
+        self.detail.set(f'TextGrid interval {index+1} | Excerpt {row["start"]:.3f}–{row["end"]:.3f} s | Original {self.meta["source_offset"]+row["start"]:.3f}–{self.meta["source_offset"]+row["end"]:.3f} s')
         ev=automation.evidence_for(row,self.notes)
         descriptions=[f'{e["pair"]} ({e["source"]}, gap {e["gap_seconds"]:.2f}s)' for e in ev.get('evidence',[])[:3]]
         self.evidence.set('Initial suggestion: '+ev['reason']+(' | '+'; '.join(descriptions) if descriptions else '')+'. Human review required.')
@@ -416,11 +499,13 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
     def save_labels_impl(self,approve=False):
         self.require_editable();idx=self.selected_index();_,rows,_=core.load_run(self.run)
         if rows!=self.rows:raise ValueError('TextGrid changed externally. Reload before saving.')
-        start,end=float(self.vars['start'].get()),float(self.vars['end'].get())
-        if not all(math.isfinite(value) for value in (start,end)) or abs(start-rows[idx]['start'])>1e-6 or abs(end-rows[idx]['end'])>1e-6:raise ValueError('Apply valid boundary changes before saving labels.')
+        start,end=self.form_times()
+        if abs(start-rows[idx]['start'])>1e-6 or abs(end-rows[idx]['end'])>1e-6:
+            raise ValueError('The start or end time was edited but not applied. Choose Apply boundaries first, or Reset form to discard the change.')
         rows[idx].update(speaker_speech=self.vars['speaker'].get(),valence=self.vars['valence'].get(),arousal=self.vars['arousal'].get())
-        if approve and (not self.vars['reviewer'].get().strip() or not core.valid(rows[idx])):
-            raise ValueError('Enter a reviewer ID and complete all labels before approval.')
+        if approve:
+            missing=([] if self.vars['reviewer'].get().strip() else ['reviewer ID'])+core.missing_labels(rows[idx])
+            if missing:raise ValueError('Cannot approve yet. Missing: '+', '.join(missing)+'.')
         def operation():
             core.save_annotations(self.run,rows,self.grid_hash)
             if approve:core.approve(self.run,idx,self.vars['reviewer'].get())
@@ -428,21 +513,27 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         if str(idx) in self.tree.get_children():self.tree.selection_set(str(idx))
         return idx
 
+    def form_times(self):
+        try:start,end=float(self.vars['start'].get()),float(self.vars['end'].get())
+        except ValueError:raise ValueError('Start and end must be numbers of seconds, for example 12.5.') from None
+        if not all(math.isfinite(value) for value in (start,end)):raise ValueError('Start and end must be numbers of seconds, for example 12.5.')
+        return start,end
+
     def save_labels(self):self.guard(self.save_labels_impl)
 
     def approve_next(self):
         def action():
             idx=self.save_labels_impl(approve=True)
-            self.reload_impl();ids=self.tree.get_children();following=next((x for x in ids if int(x)>idx),ids[0] if ids else None)
-            if following:self.tree.selection_set(following);self.tree.see(following)
-            if self.autoplay.get() and following:self.root.after(50,self.play)
+            following=self.advance_after(idx)
+            if self.autoplay.get() and following is not None:self.root.after(50,self.play)
         self.guard(action)
 
     def boundaries(self):
         def action():
             self.require_editable();idx=self.selected_index()
             labels=dict(speaker_speech=self.vars['speaker'].get(),valence=self.vars['valence'].get(),arousal=self.vars['arousal'].get())
-            self.record_edit(lambda:core.set_boundaries(self.run,idx,float(self.vars['start'].get()),float(self.vars['end'].get()),self.grid_hash,labels=labels))
+            start,end=self.form_times()
+            self.record_edit(lambda:core.set_boundaries(self.run,idx,start,end,self.grid_hash,labels=labels))
             self.reload_impl()
             if str(idx) in self.tree.get_children():self.tree.selection_set(str(idx))
         self.guard(action)
@@ -458,7 +549,20 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         def action():
             self.require_editable();idx=self.selected_index();_,rows,_=core.load_run(self.run)
             if rows!=self.rows:raise ValueError('Reload changed annotations before excluding.')
-            rows[idx].update(**{t:'' for t in core.TIERS});self.record_edit(lambda:core.save_annotations(self.run,rows,self.grid_hash,action='excluded'));self.reload_impl()
+            if not self.is_candidate(rows[idx]):raise ValueError('This interval is already excluded.')
+            number=self.display_numbers().get(idx,idx+1);row=rows[idx]
+            if not self.show_dialog(messagebox.askyesno,'Exclude interval',
+                f'Exclude candidate {number} ({row["start"]:.3f} to {row["end"]:.3f} s)?\n\n'
+                'Its labels are cleared and it leaves the review queue. Undo last change restores it, '
+                'and Show: Excluded on the Review samples tab lists excluded intervals.'):
+                self.status.set('Exclusion cancelled. Nothing was changed.');return
+            previous={t:row[t] for t in core.TIERS}
+            row.update(**{t:'' for t in core.TIERS})
+            self.record_edit(lambda:core.save_annotations(self.run,rows,self.grid_hash,action='excluded',
+                interval=idx+1,start=row['start'],end=row['end'],labels=previous))
+            self.reload_impl()
+            if self.vars['filter'].get()=='Excluded':self.vars['filter'].set('All');self.render()
+            self.advance_after(idx)
         self.guard(action)
 
     def next_candidate(self,direction=1):

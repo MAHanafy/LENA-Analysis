@@ -183,7 +183,7 @@ class GuidedLayoutTests(Fixture):
         a.vars['output'].set(str(self.root / 'shared_output'))
         a.vars['praat'].set(str(self.root / 'Praat.exe'))
         a.vars['reviewer'].set('reviewer_one')
-        with patch.object(app, 'SETTINGS_PATH', settings_dir / 'settings.json'):
+        with patch.dict(app.os.environ, {app.SETTINGS_ENV: str(settings_dir / 'settings.json')}):
             a.save_settings()
             stored = json.loads((settings_dir / 'settings.json').read_text(encoding='utf-8'))
             self.assertEqual(stored, {'output': str(self.root / 'shared_output'),

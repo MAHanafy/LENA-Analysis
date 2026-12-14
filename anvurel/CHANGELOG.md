@@ -1,5 +1,17 @@
 # Change history
 
+## Version 2.5.1
+
+Saved output folders and Praat paths that no longer exist now start blank with a note to choose them again, and preparation asks for an output folder instead of using the current directory. The automated tests write preferences to a temporary file and no longer overwrite the per-user settings file.
+
+Approval errors list the missing items (reviewer ID, speaker and listener, valence, arousal). Boundary errors state the reason: start not before end, outside the excerpt, a fixed outer boundary, or a move that would remove a neighbouring interval.
+
+Excluding an interval asks for confirmation, records the interval and its previous labels in `activity.jsonl`, and moves to the next candidate that still needs review. The review list has an **Excluded** filter. When every candidate is approved or excluded, a message says so instead of returning to the first candidate.
+
+The review list numbers candidates 1, 2, 3 in time order instead of showing TextGrid interval indices; the TextGrid interval number is shown above the waveform.
+
+The `target_16` column of `coverage.csv` is renamed `non_neutral_valence`. It was always `True` for the 16 target combinations with positive or negative valence and `False` for the 8 neutral-valence combinations; only the name changed.
+
 ## Version 2.5.0
 
 Stage 1 block statistics: `block_stats.py` scans the ITS files of the in-scope NH and HA families and writes per-block, per-recording and per-family tables, a threshold table and plots for choosing the minimum number of adult utterances per conversational block. Targets are FAN and MAN segments (near-field adults) of at least 600 ms; predicted CDS/ADS counts use the existing interaction rules, for all conversation types and for AICM only. Files are read with streaming XML parsing and in parallel. Recordings are only read; the output folder must be new or empty and outside the data folder.
