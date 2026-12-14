@@ -13,7 +13,7 @@ import numpy as np
 import parselmouth
 from parselmouth.praat import call
 
-VERSION = '2.4.1'
+VERSION = '2.5.0'
 ADULTS = ('FAN', 'MAN')
 TALKERS = ('CHN', 'FAN', 'MAN')
 
@@ -25,6 +25,38 @@ def seconds(text):
     if not match or not any(match.groups()):
         raise ValueError('Invalid ITS elapsed time: ' + str(text))
     return sum(float(v or 0) * m for v, m in zip(match.groups(), (3600, 60, 1)))
+
+def block_segments(block, ri, conversation, low, high):
+    """Talker segments of one ITS Conversation or Pause element, as dicts used by the suggestion rules."""
+    result, children = [], list(block)
+    for si, e in enumerate(children):
+        if tag(e) != 'Segment':
+            continue
+        speaker = e.get('spkr', '')
+        if speaker not in TALKERS:
+            continue
+        parts = e.get('conversationInfo', '').removeprefix('|').split('|')
+        code = parts[5] if len(parts) >= 7 else ''
+        near = any(0 <= j < len(children) and tag(children[j]) == 'Segment'
+                   and children[j].get('spkr') in TALKERS for j in (si - 1, si + 1))
+        spans = []
+        if speaker == 'CHN':
+            for key in e.attrib:
+                match = re.fullmatch(r'startUtt(\d+)', key)
+                if match and 'endUtt' + match[1] in e.attrib:
+                    spans.append((seconds(e.attrib[key]), seconds(e.attrib['endUtt' + match[1]])))
+        elif 'startTime' in e.attrib and 'endTime' in e.attrib:
+            spans.append((seconds(e.attrib['startTime']), seconds(e.attrib['endTime'])))
+        words = float(e.get('femaleAdultWordCnt' if speaker == 'FAN' else 'maleAdultWordCnt', '0'))
+        for ui, (a, b) in enumerate(sorted(spans)):
+            if not (math.isfinite(a) and math.isfinite(b) and low - .01 <= a < b <= high + .01):
+                raise ValueError('ITS segment does not use the expected absolute elapsed timeline.')
+            result.append(dict(id=f'{ri}:{si}:{conversation}:{ui}', start=a, end=b,
+                speaker=speaker, conversation=conversation, code=code,
+                aicm=tag(block) == 'Conversation' and block.get('type') == 'AICM',
+                in_conversation=tag(block) == 'Conversation',conversation_type=block.get('type',''),
+                valid=near and b-a >= .1 and (speaker == 'CHN' or words > 0 or code not in ('', 'NT'))))
+    return result
 
 def read_its(path):
     root = ET.parse(path).getroot()
@@ -39,34 +71,7 @@ def read_its(path):
             if tag(block) not in ('Conversation', 'Pause'):
                 continue
             conversation += 1
-            children = list(block)
-            for si, e in enumerate(children):
-                if tag(e) != 'Segment':
-                    continue
-                speaker = e.get('spkr', '')
-                if speaker not in TALKERS:
-                    continue
-                parts = e.get('conversationInfo', '').removeprefix('|').split('|')
-                code = parts[5] if len(parts) >= 7 else ''
-                near = any(0 <= j < len(children) and tag(children[j]) == 'Segment'
-                           and children[j].get('spkr') in TALKERS for j in (si - 1, si + 1))
-                spans = []
-                if speaker == 'CHN':
-                    for key in e.attrib:
-                        match = re.fullmatch(r'startUtt(\d+)', key)
-                        if match and 'endUtt' + match[1] in e.attrib:
-                            spans.append((seconds(e.attrib[key]), seconds(e.attrib['endUtt' + match[1]])))
-                elif 'startTime' in e.attrib and 'endTime' in e.attrib:
-                    spans.append((seconds(e.attrib['startTime']), seconds(e.attrib['endTime'])))
-                words = float(e.get('femaleAdultWordCnt' if speaker == 'FAN' else 'maleAdultWordCnt', '0'))
-                for ui, (a, b) in enumerate(sorted(spans)):
-                    if not (math.isfinite(a) and math.isfinite(b) and low - .01 <= a < b <= high + .01):
-                        raise ValueError('ITS segment does not use the expected absolute elapsed timeline.')
-                    result.append(dict(id=f'{ri}:{si}:{conversation}:{ui}', start=a, end=b,
-                        speaker=speaker, conversation=conversation, code=code,
-                        aicm=tag(block) == 'Conversation' and block.get('type') == 'AICM',
-                        in_conversation=tag(block) == 'Conversation',conversation_type=block.get('type',''),
-                        valid=near and b-a >= .1 and (speaker == 'CHN' or words > 0 or code not in ('', 'NT'))))
+            result.extend(block_segments(block, ri, conversation, low, high))
     return sorted(result, key=lambda s: (s['start'], s['end']))
 
 def directional(a, b):
