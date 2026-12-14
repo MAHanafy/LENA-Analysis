@@ -19,6 +19,7 @@ import review_tools
 from guided_ui import GuidedReviewMixin
 from transcript_ui import TranscriptUIMixin
 from comparison_ui import ComparisonUIMixin
+from stage1_ui import Stage1UIMixin
 
 BASE=Path(__file__).resolve().parent
 
@@ -59,7 +60,7 @@ def split_saved_paths(saved):
         (usable if checks[key](Path(value)) else missing)[key]=value
     return usable,missing
 
-class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
+class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin,Stage1UIMixin):
     def __init__(self,root):
         self.root,self.run,self.rows=root,None,[]
         self.meta,self.reviews={},{}
@@ -85,6 +86,7 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         self.init_guided()
         self.init_transcripts(DATA_DIR/'models')
         self.init_comparison()
+        self.init_stage1()
         self.refine=tk.BooleanVar(value=True);self.suggest=tk.BooleanVar(value=True)
         self.autoplay=tk.BooleanVar(value=False);self.autoreload=tk.BooleanVar(value=True)
         self.status=tk.StringVar(value='Select a recording or scan a folder. Processing stays local.' if not missing else
@@ -99,9 +101,9 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
         ttk.Label(box,text='ANVUREL Annotation Assistant',font=('Segoe UI',18,'bold')).pack(anchor='w')
         ttk.Label(box,text='Prepare folders • inspect suggestions • review in Praat • export approved samples').pack(anchor='w',pady=(0,7))
         self.tabs=ttk.Notebook(box);self.tabs.pack(fill='both',expand=True)
-        self.prepare_tab,self.batch_tab,self.guided_tab,self.review_tab,self.transcript_tab,self.compare_tab=[ttk.Frame(self.tabs,padding=10) for _ in range(6)]
-        for page,name in [(self.prepare_tab,'Prepare recording'),(self.batch_tab,'Batch preparation'),(self.guided_tab,'Guided review'),(self.review_tab,'Review samples'),(self.transcript_tab,'Transcript'),(self.compare_tab,'Compare reviewers')]:self.tabs.add(page,text=name)
-        self.make_prepare();self.make_batch();self.make_review();self.make_guided();self.make_transcripts();self.make_comparison()
+        self.prepare_tab,self.batch_tab,self.guided_tab,self.review_tab,self.transcript_tab,self.compare_tab,self.stage1_tab=[ttk.Frame(self.tabs,padding=10) for _ in range(7)]
+        for page,name in [(self.prepare_tab,'Prepare recording'),(self.batch_tab,'Batch preparation'),(self.guided_tab,'Guided review'),(self.review_tab,'Review samples'),(self.transcript_tab,'Transcript'),(self.compare_tab,'Compare reviewers'),(self.stage1_tab,'Stage 1 blocks')]:self.tabs.add(page,text=name)
+        self.make_prepare();self.make_batch();self.make_review();self.make_guided();self.make_transcripts();self.make_comparison();self.make_stage1()
         ttk.Label(box,textvariable=self.status,wraplength=1180).pack(fill='x',pady=(7,0))
         for key in ('speaker','valence','arousal','start','end'):self.vars[key].trace_add('write',self.mark_dirty)
         root.bind('<Escape>',lambda e:self.stop_audio())
@@ -314,6 +316,7 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
             while True:
                 ev=self.events.get_nowait()
                 if self.handle_transcript_event(ev):continue
+                if self.handle_stage1_event(ev):continue
                 if ev[0]=='idle':
                     self.busy=False;self.prepare_button.state(['!disabled'])
                     if self.closing:self.close();return
@@ -688,6 +691,8 @@ class Application(GuidedReviewMixin,TranscriptUIMixin,ComparisonUIMixin):
     def folder(self):self.guard(lambda:(self.require_run(),os.startfile(self.run)))
 
 def main():
+    import multiprocessing
+    multiprocessing.freeze_support()  # the Stage 1 block scan reads ITS files in worker processes
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--prepare',metavar='WAV');parser.add_argument('--its')
     parser.add_argument('--output',default=str(DATA_DIR/'automation_runs'))
@@ -698,6 +703,7 @@ def main():
     parser.add_argument('--resume',metavar='BATCH_FOLDER');parser.add_argument('--export',metavar='RUN_FOLDER')
     parser.add_argument('--sync',metavar='RUN_FOLDER');parser.add_argument('--load',metavar='RUN_FOLDER')
     parser.add_argument('--pilot',action='store_true',help='Open the latest prepared pilot in this project')
+    parser.add_argument('--stage1',metavar='PROJECT',help='Open a Stage 1 project in the Stage 1 blocks tab')
     args=parser.parse_args()
     if args.prepare:print(core.prepare(args.prepare,args.output,args.group if args.group!='Auto' else batch.infer_group(args.prepare),args.offset,args.length,args.its,refine=not args.no_refine,suggest=not args.no_suggest))
     elif args.batch or args.resume:
@@ -707,7 +713,9 @@ def main():
     elif args.sync:core.synchronize_tiers(args.sync);print('Aligned:',args.sync)
     else:
         root=tk.Tk();app=Application(root)
-        if args.load:app.guard(lambda:app.load_run(args.load))
+        if args.stage1:
+            app.tabs.select(app.stage1_tab);app.guard(lambda:app.stage1_load(args.stage1))
+        elif args.load:app.guard(lambda:app.load_run(args.load))
         elif args.pilot:
             pointer=DATA_DIR/'latest_pilot.json'
             if pointer.exists():
