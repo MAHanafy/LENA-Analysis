@@ -2,7 +2,7 @@
 
 ## Version 2.5.0
 
-Stage 1 block statistics: `block_stats.py` scans the ITS files of the in-scope NH and HA families and writes per-block, per-recording and per-family tables, a threshold table and plots for choosing the minimum number of adult utterances per conversational block. Targets are near FAN and MAN segments of at least 600 ms; predicted CDS/ADS counts use the existing interaction rules, for all conversation types and for AICM only. Files are read with streaming XML parsing and in parallel. Recordings are only read; the output folder must be new or empty and outside the data folder.
+Stage 1 block statistics: `block_stats.py` scans the ITS files of the in-scope NH and HA families and writes per-block, per-recording and per-family tables, a threshold table and plots for choosing the minimum number of adult utterances per conversational block. Targets are FAN and MAN segments (near-field adults) of at least 600 ms; predicted CDS/ADS counts use the existing interaction rules, for all conversation types and for AICM only. Files are read with streaming XML parsing and in parallel. Recordings are only read; the output folder must be new or empty and outside the data folder.
 
 `read_its` now builds segments through a shared `block_segments` function, so the scanner and the review app give identical suggestions. matplotlib and openpyxl are added to the requirements.
 

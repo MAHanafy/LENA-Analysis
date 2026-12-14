@@ -3,7 +3,8 @@
 Read-only. Scans the in-scope NH and HA families, then writes CSV tables and PNG plots used to choose
 the minimum number of adult utterances a block needs before it is sampled for coding.
 
-A block is an ITS <Conversation> element. A target is a near FAN or MAN segment of at least 600 ms.
+A block is an ITS <Conversation> element. A target is a FAN or MAN segment (near-field adult, so not
+FAF or MAF) of at least 600 ms.
 Predicted CDS/ADS labels come from automation.interaction_suggestions, run on each block's segments.
 
 Usage:
@@ -32,7 +33,7 @@ EPS = 1e-6
 THRESHOLDS = (5, 10, 15, 20)
 RULES = {'any_length': ('fan_n', 'man_n'), 'min_600ms': ('fan_n_600', 'man_n_600')}
 REGISTERS = ('cds', 'ads', 'unknown')
-HIST_BINS = np.arange(0, 10.0001, .05)  # segment duration histogram, seconds
+HIST_BINS = np.round(np.arange(201) * .05, 2)  # segment duration bin starts, 0 to 10 s
 PREDICTIONS = {'pred': False, 'aicm': True}  # column prefix: aicm_only
 
 BLOCK_COUNTS = (['fan_n', 'man_n', 'fan_n_600', 'man_n_600', 'fan_speech_s', 'man_speech_s']
@@ -93,8 +94,7 @@ def scan_its(path):
         name = automation.tag(e)
         if name == 'Recording':
             if event == 'start':
-                current = dict(low=automation.seconds(e.attrib['startTime']),
-                               high=automation.seconds(e.attrib['endTime']), blocks=False)
+                current = dict(element=e, blocks=False)  # summary copies under <Bar> hold no blocks
             else:
                 if current['blocks']:
                     processing += 1
@@ -103,14 +103,17 @@ def scan_its(path):
                 e.clear()
         elif event == 'end' and name in ('Conversation', 'Pause') and current is not None:
             conversation += 1
-            current['blocks'] = True
+            if not current['blocks']:
+                attrib = current['element'].attrib
+                current.update(blocks=True, low=automation.seconds(attrib['startTime']),
+                               high=automation.seconds(attrib['endTime']))
             segments = automation.block_segments(e, processing, conversation, current['low'], current['high'])
             if name == 'Conversation':
                 row, fan, man = block_row(e, segments, recording_id, conversation)
                 rows.append(row)
                 for h, values in ((fan_h, fan), (man_h, man)):
                     if values:
-                        h += np.bincount(np.minimum(np.searchsorted(HIST_BINS, values, 'right') - 1,
+                        h += np.bincount(np.minimum(np.searchsorted(HIST_BINS, np.add(values, EPS), 'right') - 1,
                                                     len(HIST_BINS) - 1), minlength=len(HIST_BINS))
             e.clear()
     if not processing:

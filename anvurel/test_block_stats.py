@@ -35,7 +35,7 @@ def pause(num, a, b, body=''):
 def its_text(*recordings):
     body = ''.join(f'<Recording num="{i + 1}" startTime="PT{a}S" endTime="PT{b}S">{blocks}</Recording>'
                    for i, (a, b, blocks) in enumerate(recordings))
-    bar = ''.join(f'<Recording startTime="PT{a}S" endTime="PT{b}S"/>' for a, b, _ in recordings)
+    bar = ''.join(f'<Recording startClockTime="2010-01-01T00:00:{i:02d}Z"/>' for i, _ in enumerate(recordings))
     return (f'<ITS xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><ProcessingUnit>{body}</ProcessingUnit>'
             f'<ChildInfo/><Bar>{bar}</Bar></ITS>')
 
@@ -99,6 +99,10 @@ class ScanTests(Fixture):
         self.assertEqual((last['man_n'], last['man_n_600'], last['fan_n_600']), (2, 1, 1))
         self.assertEqual(self.by_num['2']['man_n'], 1)  # MAF is not a target or a count
         self.assertEqual(sum(self.fan) + sum(self.man), 9)
+
+    def test_duration_histogram_bins_exact_edges(self):
+        self.assertEqual(bs.HIST_BINS[12], .6)
+        self.assertEqual((self.man[12], self.man[11], self.fan[12], self.fan[6]), (1, 1, 1, 1))
 
     def test_predictions_match_read_its(self):
         segments = automation.read_its(self.path)
