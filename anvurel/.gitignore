@@ -6,3 +6,4 @@ runs/
 *.log
 tools/
 installer/output/
+.ruff_cache/

@@ -1,7 +1,8 @@
 """Exercise guided controls and form recovery using native Tk and generated audio."""
+
 import tkinter as tk
-from unittest.mock import patch
 import winsound
+from unittest.mock import patch
 
 import numpy as np
 import parselmouth
@@ -20,7 +21,9 @@ class GuidedDesktopTests(Fixture):
         self.callbacks = []
         self.sound_patch = patch('winsound.PlaySound')
         self.sound = self.sound_patch.start()
-        self.error_patch = patch.object(app.messagebox, 'showerror', side_effect=lambda title, message, **kwargs: self.messages.append(str(message)))
+        self.error_patch = patch.object(
+            app.messagebox, 'showerror', side_effect=lambda title, message, **kwargs: self.messages.append(str(message))
+        )
         self.error_patch.start()
         self.open_application()
 
@@ -152,7 +155,7 @@ class GuidedDesktopTests(Fixture):
         path, flags = self.sound.call_args.args
         self.assertTrue(flags & winsound.SND_LOOP)
         self.assertTrue(flags & winsound.SND_ASYNC)
-        self.assertAlmostEqual(core.audio_info(path)['duration'], (row['end'] - row['start']) / .75, places=3)
+        self.assertAlmostEqual(core.audio_info(path)['duration'], (row['end'] - row['start']) / 0.75, places=3)
         pitch = parselmouth.Sound(path).to_pitch_ac(pitch_floor=60, pitch_ceiling=600).selected_array['frequency']
         self.assertLess(abs(float(np.median(pitch[pitch > 0])) - 200), 3)
         self.assertEqual((self.run / 'excerpt.wav').read_bytes(), original)
@@ -160,7 +163,7 @@ class GuidedDesktopTests(Fixture):
         path, flags = self.sound.call_args.args
         self.assertFalse(flags & winsound.SND_LOOP)
         context_duration = min(a.meta['duration'], row['end'] + 1) - max(0, row['start'] - 1)
-        self.assertAlmostEqual(core.audio_info(path)['duration'], context_duration / .75, places=3)
+        self.assertAlmostEqual(core.audio_info(path)['duration'], context_duration / 0.75, places=3)
         self.assert_clean_callbacks()
 
     def test_external_grid_change_preserves_form_and_rejects_save(self):

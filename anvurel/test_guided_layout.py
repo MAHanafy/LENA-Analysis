@@ -1,4 +1,5 @@
 """Check minimum window actions and deferred form recovery events in native Tk."""
+
 import json
 import tkinter as tk
 from unittest.mock import patch
@@ -16,12 +17,14 @@ class GuidedLayoutTests(Fixture):
         self.sound_patch = patch('winsound.PlaySound')
         self.sound_patch.start()
         self.messages = []
-        self.error_patch = patch.object(app.messagebox, 'showerror', side_effect=lambda title, message, **kwargs:self.messages.append(str(message)))
+        self.error_patch = patch.object(
+            app.messagebox, 'showerror', side_effect=lambda title, message, **kwargs: self.messages.append(str(message))
+        )
         self.error_patch.start()
         self.root_window = tk.Tk()
         self.root_window.withdraw()
         self.callbacks = []
-        self.root_window.report_callback_exception = lambda typ, error, trace:self.callbacks.append(str(error))
+        self.root_window.report_callback_exception = lambda typ, error, trace: self.callbacks.append(str(error))
         self.application = app.Application(self.root_window)
         self.application.load_run(self.run)
         self.root_window.update()
@@ -46,8 +49,12 @@ class GuidedLayoutTests(Fixture):
 
     def assert_fully_visible(self, widget):
         self.assertTrue(widget.winfo_ismapped(), f'{widget.cget("text")} is hidden')
-        self.assertGreaterEqual(widget.winfo_height(), widget.winfo_reqheight(), f'{widget.cget("text")} is vertically clipped')
-        self.assertGreaterEqual(widget.winfo_width(), widget.winfo_reqwidth(), f'{widget.cget("text")} is horizontally clipped')
+        self.assertGreaterEqual(
+            widget.winfo_height(), widget.winfo_reqheight(), f'{widget.cget("text")} is vertically clipped'
+        )
+        self.assertGreaterEqual(
+            widget.winfo_width(), widget.winfo_reqwidth(), f'{widget.cget("text")} is horizontally clipped'
+        )
         left, top = widget.winfo_rootx(), widget.winfo_rooty()
         right, bottom = left + widget.winfo_width(), top + widget.winfo_height()
         parent = widget.master
@@ -60,15 +67,34 @@ class GuidedLayoutTests(Fixture):
 
     def test_essential_actions_remain_visible_with_long_transcript_at_supported_sizes(self):
         source = self.root / 'long_text.json'
-        source.write_text(json.dumps({'segments':[{'start':0., 'end':6.,
-            'text':'Synthetic words for checking a long transcript preview. ' * 12}]}), encoding='utf-8')
+        source.write_text(
+            json.dumps(
+                {
+                    'segments': [
+                        {
+                            'start': 0.0,
+                            'end': 6.0,
+                            'text': 'Synthetic words for checking a long transcript preview. ' * 12,
+                        }
+                    ]
+                }
+            ),
+            encoding='utf-8',
+        )
         transcripts.import_transcript(self.run, source)
         a = self.application
         a.load_transcript_for_run()
-        expected = {'Save labels', 'Approve and next', 'Exclude interval', 'Undo last change',
-                    'Export approved', 'Restore saved form', 'Reset form'}
-        for width, height in ((1000,700), (1280,800)):
-            with self.subTest(size=(width,height)):
+        expected = {
+            'Save labels',
+            'Approve and next',
+            'Exclude interval',
+            'Undo last change',
+            'Export approved',
+            'Restore saved form',
+            'Reset form',
+        }
+        for width, height in ((1000, 700), (1280, 800)):
+            with self.subTest(size=(width, height)):
                 self.root_window.geometry(f'{width}x{height}+20+20')
                 a.tabs.select(a.guided_tab)
                 self.root_window.deiconify()
@@ -87,7 +113,7 @@ class GuidedLayoutTests(Fixture):
                     self.assert_fully_visible(widget)
                 scroll = getattr(a, 'guided_scroll', None)
                 if scroll is not None:
-                    scroll.yview_moveto(1.)
+                    scroll.yview_moveto(1.0)
                     self.root_window.update()
                     for widget in found.values():
                         self.assert_fully_visible(widget)
@@ -186,6 +212,7 @@ class GuidedLayoutTests(Fixture):
         with patch.dict(app.os.environ, {app.SETTINGS_ENV: str(settings_dir / 'settings.json')}):
             a.save_settings()
             stored = json.loads((settings_dir / 'settings.json').read_text(encoding='utf-8'))
-            self.assertEqual(stored, {'output': str(self.root / 'shared_output'),
-                                      'praat': str(self.root / 'Praat.exe')})
+            self.assertEqual(
+                stored, {'output': str(self.root / 'shared_output'), 'praat': str(self.root / 'Praat.exe')}
+            )
             self.assertEqual(app.load_settings(), stored)

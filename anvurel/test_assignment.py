@@ -1,4 +1,5 @@
 """Stage 1 sampling, coder assignment, agreement statistics and the majority export."""
+
 import csv
 import json
 import shutil
@@ -20,16 +21,26 @@ from test_stage1_labels import complete
 class KappaTests(unittest.TestCase):
     def test_cohen_kappa_worked_example(self):
         pairs = [('y', 'y')] * 20 + [('y', 'n')] * 5 + [('n', 'y')] * 10 + [('n', 'n')] * 15
-        self.assertAlmostEqual(agreement.cohen_kappa(pairs), .4)
+        self.assertAlmostEqual(agreement.cohen_kappa(pairs), 0.4)
         self.assertIsNone(agreement.cohen_kappa([('a', 'a')] * 3), 'undefined with a single category')
 
     def test_fleiss_kappa_worked_example(self):
         # Fleiss (1971) style table used in many textbooks: 10 items, 14 raters, 5 categories; kappa 0.210.
-        table = [[0, 0, 0, 0, 14], [0, 2, 6, 4, 2], [0, 0, 3, 5, 6], [0, 3, 9, 2, 0], [2, 2, 8, 1, 1],
-                 [7, 7, 0, 0, 0], [3, 2, 6, 3, 0], [2, 5, 3, 2, 2], [6, 5, 2, 1, 0], [0, 2, 2, 3, 7]]
+        table = [
+            [0, 0, 0, 0, 14],
+            [0, 2, 6, 4, 2],
+            [0, 0, 3, 5, 6],
+            [0, 3, 9, 2, 0],
+            [2, 2, 8, 1, 1],
+            [7, 7, 0, 0, 0],
+            [3, 2, 6, 3, 0],
+            [2, 5, 3, 2, 2],
+            [6, 5, 2, 1, 0],
+            [0, 2, 2, 3, 7],
+        ]
         items = [[c for c, n in enumerate(row) for _ in range(n)] for row in table]
-        self.assertAlmostEqual(agreement.fleiss_kappa(items), .20993, places=4)
-        self.assertAlmostEqual(agreement.fleiss_kappa([['a', 'a', 'a'], ['b', 'b', 'b']]), 1.)
+        self.assertAlmostEqual(agreement.fleiss_kappa(items), 0.20993, places=4)
+        self.assertAlmostEqual(agreement.fleiss_kappa([['a', 'a', 'a'], ['b', 'b', 'b']]), 1.0)
 
     def test_majority_needs_two_votes_and_a_unique_winner(self):
         self.assertEqual(agreement.majority(['CDS', 'CDS', 'ADS']), 'CDS')
@@ -41,9 +52,18 @@ class KappaTests(unittest.TestCase):
 class AssignmentCase(Project):
     def setUp(self):
         super().setUp()
-        value = dict(self.settings, coders=['C01', 'C02', 'C03', 'C04'], gs_total_targets=8, gs_targets_per_cell=2,
-                     gs_cap_per_family_cell=2, gs_max_targets_per_block=2, pilot_families=1, pilot_targets=4,
-                     practice_targets=4, supervisor_check_fraction=.5)
+        value = dict(
+            self.settings,
+            coders=['C01', 'C02', 'C03', 'C04'],
+            gs_total_targets=8,
+            gs_targets_per_cell=2,
+            gs_cap_per_family_cell=2,
+            gs_max_targets_per_block=2,
+            pilot_families=1,
+            pilot_targets=4,
+            practice_targets=4,
+            supervisor_check_fraction=0.5,
+        )
         stage1_settings.save(self.project, value)
         self.settings = value
         blocks.build_index(self.project)
@@ -81,7 +101,7 @@ class AssignmentTests(AssignmentCase):
             self.assertEqual({a['block_id'] for a in items if a['set'] == 'practice'}, practice)
             self.assertEqual({a['mode'] for a in items if a['set'] == 'gs'} - {'blind'}, set())
             self.assertEqual(items[0]['set'], 'practice', 'practice comes first')
-        self.assertEqual(len(data['supervisor_checks']), round(len(data['units']) * .5))
+        self.assertEqual(len(data['supervisor_checks']), round(len(data['units']) * 0.5))
         self.assertEqual(data['settings_sha256'], stage1_settings.digest(self.settings))
         with (self.project / assignment.MANIFEST).open(encoding='utf-8') as f:
             header = f.readline()
@@ -126,16 +146,32 @@ class AgreementTests(AssignmentCase):
         first, *rest = unit['targets']
         plans = {first: [dict(register='CDS'), dict(register='CDS'), dict(register='ADS')]}
         for n in rest:
-            plans[n] = [dict(register='CDS'), dict(register='ADS'), dict(register='JUNK', register_junk_reason='tv_media')]
+            plans[n] = [
+                dict(register='CDS'),
+                dict(register='ADS'),
+                dict(register='JUNK', register_junk_reason='tv_media'),
+            ]
         for n, changes in plans.items():
             for coder, change in zip(unit['coders'], changes):
-                labels.submit(self.project, self.settings, coder, row, targets[n], complete(**change), 'blind',
-                              dict(register='unknown', addressee='unknown', reason=''), 5)
+                labels.submit(
+                    self.project,
+                    self.settings,
+                    coder,
+                    row,
+                    targets[n],
+                    complete(**change),
+                    'blind',
+                    dict(register='unknown', addressee='unknown', reason=''),
+                    5,
+                )
         out, summary, metrics = agreement.report(self.project)
         with (out / 'majority.csv').open(encoding='utf-8') as f:
             consensus = {r['utterance_id']: r for r in csv.DictReader(f)}
         decided = consensus[f"{unit['block_id']}:{first}"]
-        self.assertEqual((decided['majority_register'], decided['majority_speaker_register'], decided['gs_included']), ('CDS', 'FAN-CDS', 'True'))
+        self.assertEqual(
+            (decided['majority_register'], decided['majority_speaker_register'], decided['gs_included']),
+            ('CDS', 'FAN-CDS', 'True'),
+        )
         for n in rest:
             undecided = consensus[f"{unit['block_id']}:{n}"]
             self.assertEqual((undecided['majority_register'], undecided['gs_included']), ('', 'False'))
@@ -153,10 +189,23 @@ class AgreementTests(AssignmentCase):
         data = assignment.create(self.project)
         unit = next(u for u in data['units'] if u['set'] == 'gs')
         row = self.rows[unit['block_id']]
-        target = next(t for t in blocks.block_detail(row, self.settings) if t['target'] and t['target_number'] == unit['targets'][0])
+        target = next(
+            t
+            for t in blocks.block_detail(row, self.settings)
+            if t['target'] and t['target_number'] == unit['targets'][0]
+        )
         for coder, conf in zip(unit['coders'], ('sensitive', 'non_sensitive', 'non_sensitive')):
-            labels.submit(self.project, self.settings, coder, row, target, complete(confidentiality=conf), 'blind',
-                          dict(register='unknown', addressee='unknown', reason=''), 5)
+            labels.submit(
+                self.project,
+                self.settings,
+                coder,
+                row,
+                target,
+                complete(confidentiality=conf),
+                'blind',
+                dict(register='unknown', addressee='unknown', reason=''),
+                5,
+            )
         out, summary, _ = agreement.report(self.project)
         self.assertEqual((summary['held_for_review'], summary['gs_included']), (1, 0))
 
@@ -165,13 +214,18 @@ class CodingFollowsAssignmentTests(AssignmentCase):
     def setUp(self):
         super().setUp()
         self.errors = []
-        patch.object(app.messagebox, 'showerror', side_effect=lambda title, text, **kw: self.errors.append(str(text))).start()
+        patch.object(
+            app.messagebox, 'showerror', side_effect=lambda title, text, **kw: self.errors.append(str(text))
+        ).start()
         patch.object(app.messagebox, 'askyesno', return_value=True).start()
         self.infos = []
-        patch.object(app.messagebox, 'showinfo', side_effect=lambda title, text, **kw: self.infos.append(str(text))).start()
+        patch.object(
+            app.messagebox, 'showinfo', side_effect=lambda title, text, **kw: self.infos.append(str(text))
+        ).start()
         patch('winsound.PlaySound').start()
         self.addCleanup(patch.stopall)
-        self.tk = tk.Tk(); self.tk.withdraw()
+        self.tk = tk.Tk()
+        self.tk.withdraw()
         self.application = app.Application(self.tk)
         self.application.stage1_load(self.project)
 
@@ -191,11 +245,16 @@ class CodingFollowsAssignmentTests(AssignmentCase):
         self.assertEqual(self.errors, [])
         self.assertIn('gold-standard targets', self.infos[-1])
         data = assignment.load(self.project)
-        a.coding_coder.set('C02'); a.coding_show.set('All'); a.coding_refresh()
+        a.coding_coder.set('C02')
+        a.coding_show.set('All')
+        a.coding_refresh()
         mine = data['assignments']['C02']
-        self.assertEqual([a.coding_tree.set(i, 'block') for i in a.coding_tree.get_children()], [e['block_id'] for e in mine])
+        self.assertEqual(
+            [a.coding_tree.set(i, 'block') for i in a.coding_tree.get_children()], [e['block_id'] for e in mine]
+        )
         gs_index = next(i for i, e in enumerate(mine) if e['set'] == 'gs')
-        a.coding_tree.selection_set(str(gs_index)); self.tk.update()
+        a.coding_tree.selection_set(str(gs_index))
+        self.tk.update()
         self.assertEqual([t['target_number'] for t in a.coding_targets], mine[gs_index]['targets'])
         self.assertEqual(a.coding_mode(), 'blind')
         a.coding_create_assignment()
@@ -204,3 +263,46 @@ class CodingFollowsAssignmentTests(AssignmentCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AgreementWindowTests(CodingFollowsAssignmentTests):
+    def test_agreement_report_opens_as_tables_with_bands(self):
+        self.assertEqual(agreement.kappa_band(0.85), 'Almost perfect')
+        self.assertEqual(agreement.kappa_band(0.4), 'Fair')
+        self.assertEqual(agreement.kappa_band(-0.1), 'Poor')
+        self.assertEqual(agreement.kappa_band(''), 'Not enough data')
+        a = self.application
+        a.coding_create_assignment()
+        data = assignment.load(self.project)
+        unit = next(u for u in data['units'] if u['set'] == 'gs')
+        row = self.rows[unit['block_id']]
+        target = next(
+            t
+            for t in blocks.block_detail(row, self.settings)
+            if t['target'] and t['target_number'] == unit['targets'][0]
+        )
+        for coder, register in zip(unit['coders'], ('CDS', 'CDS', 'ADS')):
+            labels.submit(
+                self.project,
+                self.settings,
+                coder,
+                row,
+                target,
+                complete(register=register),
+                'blind',
+                dict(register='unknown', addressee='unknown', reason=''),
+                5,
+            )
+        a.coding_agreement()
+        self.tk.update()
+        self.assertEqual(self.errors, [])
+        window = a.coding_agreement_window
+        dims, pairs = window.report_tables
+        names = [dims.set(i, 'dimension') for i in dims.get_children()]
+        self.assertIn('Register (CDS/ADS)', names)
+        self.assertEqual(len(pairs.get_children()) % len(names), 0)
+        self.assertTrue(all(dims.item(i, 'tags') for i in dims.get_children()))
+        window.report_mode.set('assisted')
+        self.tk.update()
+        self.assertEqual({dims.set(i, 'strength') for i in dims.get_children()}, {'Not enough data'})
+        window.destroy()

@@ -2,7 +2,7 @@
 
 Assisted Naturalistic Vocal Utterance Review and Emotion Labeling
 
-Version 3.1.0
+Version 3.2.0
 
 ANVUREL is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
 
@@ -10,17 +10,25 @@ The application can process folders, suggest CDS or ADS labels from conversation
 
 The screenshots below show generated tones and artificial ITS metadata. Their labels illustrate the controls and have no research interpretation.
 
-Ctrl+plus and Ctrl+minus change the text size and Ctrl+0 restores it. The size is saved for each Windows user. The blue button on each screen is the main action.
+## Start page and help
+
+![Start page with three paths: pilot review, Stage 1 coding and supervisor tools](docs/images/start.jpg)
+
+ANVUREL opens on a **Start** page with three paths: **Pilot review**, **Stage 1 coding**, and **Supervisor tools**. Each lists its steps and opens the right tab. **Show tabs for** hides the tabs a role does not use; a Stage 1 coder, for example, sees only **Stage 1 coding**. Hidden tabs keep their work, and the choice is saved for each Windows user. Choose **All tools** to see every tab again.
+
+The **Help** menu opens the quick start (also F1), a list of keyboard shortcuts, and the version. The **View** menu and Ctrl+plus, Ctrl+minus and Ctrl+0 change the text size, which is saved for each Windows user. Text stays sharp on high-resolution displays at any Windows scaling. The blue button on each screen is the main action.
+
+If something unexpected goes wrong, the message names the problem and a log file, `%LOCALAPPDATA%\ANVUREL\logs\anvurel_errors.log`, that holds the details for the maintainer. Expected problems, such as a missing file, are explained in the message itself.
 
 ## Installation
 
-For team use, get `ANVUREL-Setup-3.1.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
+For team use, get `ANVUREL-Setup-3.2.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
 
 The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ANVUREL saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
 
 To run from source instead, download the [ANVUREL branch](https://github.com/MAHanafy/LENA-Analysis/archive/refs/heads/anvurel.zip), install Python 3.12 with Tcl/Tk, pip, and the Python launcher, then run `setup.cmd` followed by `start.cmd` from the `anvurel` folder. Setup needs internet access. Install [Praat for Windows](https://www.fon.hum.uva.nl/praat/download_win.html) separately if you need its editor.
 
-The standalone Praat program is used for manual editing. Preparation and acoustic analysis use the Praat engine supplied by Parselmouth. Each computer needs its own Python environment; run `setup.cmd` on that computer rather than copying an existing `.venv` folder.
+The standalone Praat program is used for manual editing. Preparation and acoustic analysis use the Praat engine supplied by Parselmouth. Each computer needs its own Python environment; run `setup.cmd` on that computer rather than copying an existing `.venv` folder. Setup installs the exact package versions listed in `constraints.txt`, the same versions the installer is built and tested with.
 
 ## Prepare a recording
 
@@ -249,7 +257,7 @@ The data folder holds the `NH` and `HA` folders. Only families listed as NH or H
 - `blocks.csv`: one row per block with its type, times, FAN and MAN counts and speech time, speech density, and predicted CDS, ADS and unknown counts among targets.
 - `recordings.csv` and `families.csv`: the same counts totalled per recording and per family.
 - `thresholds.csv`: for minimum counts of 5, 10, 15 and 20 utterances per block, the eligible blocks per recording and per family, families with few eligible blocks, targets, FAN and MAN shares, and predicted CDS share. Rows are given for all families, NH, HA, gold standard, training, and each group by split.
-- `segment_durations.csv` and PNG plots of blocks per recording, utterances per block, block duration, segment duration, and CDS share by threshold.
+- `segment_durations.csv` and PNG plots of blocks per recording, utterances per block, block duration, segment duration, and CDS share by threshold. The CDS share is the share of targets with a known predicted register, on an axis from 0 to 100%, with the unknown share drawn beside it. When the 600 ms counting rule gives the same values as counting every utterance, the plots show one set and say so in the title.
 - `run_log.txt`: inputs, skipped folders, and any files that could not be read.
 
 Use `--jobs` to set how many files are read in parallel. A full scan of 685 recordings takes about a minute.
@@ -308,7 +316,7 @@ Labels are appended to `labels/<coder>.jsonl`. Each record keeps the LENA times 
 
 ### Agreement and majority export
 
-**Agreement report** (or `agreement.py --project ...`) writes a new folder under `reports` with:
+**Agreement report** opens a window with one row per dimension (items, all coders agree, pairwise agreement, Fleiss' kappa, mean Cohen's kappa) and one row per coder pair, for all, blind or assisted coding. Each row is shaded and labelled with its Landis and Koch strength band (slight, fair, moderate, substantial, almost perfect). **Open report folder** shows the files. The report (or `agreement.py --project ...`) writes a new folder under `reports` with:
 
 - `agreement.csv`: for speaker, register, addressee, boundary (4 and 3 codes) and speaker with register, the share of items on which all coders agree, pairwise agreement, Cohen's kappa for each coder pair, and Fleiss' kappa for items coded by the full number of coders. Each is given for all items and separately for blind and assisted coding.
 - `confusion.csv`: the LENA speaker and the suggested register and addressee against the human majority.

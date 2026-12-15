@@ -1,4 +1,5 @@
 """Check form recovery, approval rollback, and review audio without real recordings."""
+
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -18,12 +19,13 @@ class ReviewToolsTests(Fixture):
         self.meta, self.rows, _ = core.load_run(self.run)
         self.index = next(i for i, row in enumerate(self.rows) if row['speaker_speech'])
         row = self.rows[self.index]
-        self.values = dict(speaker='FAN-CDS', valence='?', arousal='+1',
-                           start=str(row['start']), end=str(row['end']))
+        self.values = dict(speaker='FAN-CDS', valence='?', arousal='+1', start=str(row['start']), end=str(row['end']))
 
     def test_draft_round_trip_never_edits_annotations_or_reviews(self):
         before = {name: (self.run / name).read_bytes() for name in ('annotations.TextGrid', 'reviews.json')}
-        review_tools.save_draft(self.run, self.index, self.values, 'rater_one', core.digest(self.run / 'annotations.TextGrid'))
+        review_tools.save_draft(
+            self.run, self.index, self.values, 'rater_one', core.digest(self.run / 'annotations.TextGrid')
+        )
         recovered = review_tools.load_draft(self.run)
         self.assertEqual(recovered['values'], self.values)
         self.assertEqual(recovered['reviewer'], 'rater_one')
@@ -144,10 +146,12 @@ class ReviewToolsTests(Fixture):
         review_tools.seal_checkpoint(self.run, token)
         before = (self.run / 'annotations.TextGrid').read_bytes()
         real_write = review_tools._atomic_bytes
+
         def fail_review(path, data):
             if Path(path) == self.run / 'reviews.json':
                 raise OSError('Simulated full disk')
             return real_write(path, data)
+
         with patch.object(review_tools, '_atomic_bytes', side_effect=fail_review):
             with self.assertRaisesRegex(OSError, 'full disk'):
                 review_tools.undo(self.run, token, core.digest(self.run / 'annotations.TextGrid'))
@@ -156,7 +160,7 @@ class ReviewToolsTests(Fixture):
 
     def test_context_audio_is_clipped_and_original_bytes_are_preserved(self):
         original = (self.run / 'excerpt.wav').read_bytes()
-        path = review_tools.make_playback(self.run, .1, 1.5, context=1)
+        path = review_tools.make_playback(self.run, 0.1, 1.5, context=1)
         self.assertAlmostEqual(core.audio_info(path)['duration'], 2.5)
         self.assertEqual((self.run / 'excerpt.wav').read_bytes(), original)
         with self.assertRaises(ValueError):
@@ -165,8 +169,8 @@ class ReviewToolsTests(Fixture):
             review_tools.make_playback(self.run, 1, 2, speed=float('nan'))
 
     def test_slow_playback_lengthens_audio_and_preserves_tone_pitch(self):
-        path = review_tools.make_playback(self.run, 1.05, 1.75, speed=.75)
-        self.assertAlmostEqual(core.audio_info(path)['duration'], .7 / .75, places=3)
+        path = review_tools.make_playback(self.run, 1.05, 1.75, speed=0.75)
+        self.assertAlmostEqual(core.audio_info(path)['duration'], 0.7 / 0.75, places=3)
         pitch = parselmouth.Sound(str(path)).to_pitch_ac(pitch_floor=60, pitch_ceiling=600)
         values = pitch.selected_array['frequency']
         voiced = values[values > 0]

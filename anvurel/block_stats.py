@@ -11,6 +11,7 @@ Usage:
     python block_stats.py --data "F:\\SynologyDrive\\LENA Project\\Cougar_union"
         --participants ..\\Meetings\\Participants.xlsx --out ..\\outputs\\block_stats_20261214
 """
+
 import argparse
 import csv
 import os
@@ -28,19 +29,36 @@ import automation
 
 GROUPS = ('NH', 'HA')
 GS_FAMILIES = frozenset('BH35 DI46 FM07 S1HR S1RJ WM15 CI40 CK67 CW41 MM28 SA73 SC42 SN01 WK31'.split())
-TARGET_SECONDS = .6
+TARGET_SECONDS = 0.6
 EPS = 1e-6
 THRESHOLDS = (5, 10, 15, 20)
 RULES = {'any_length': ('fan_n', 'man_n'), 'min_600ms': ('fan_n_600', 'man_n_600')}
 REGISTERS = ('cds', 'ads', 'unknown')
-HIST_BINS = np.round(np.arange(201) * .05, 2)  # segment duration bin starts, 0 to 10 s
+HIST_BINS = np.round(np.arange(201) * 0.05, 2)  # segment duration bin starts, 0 to 10 s
 PREDICTIONS = {'pred': False, 'aicm': True}  # column prefix: aicm_only
 
-BLOCK_COUNTS = (['fan_n', 'man_n', 'fan_n_600', 'man_n_600', 'fan_speech_s', 'man_speech_s']
-                + [f'{p}_{r}' for p in PREDICTIONS for r in REGISTERS]
-                + [f'{p}_{s}_{r}' for p in PREDICTIONS for s in ('fan', 'man') for r in REGISTERS])
-BLOCK_FIELDS = (['group', 'family', 'split', 'recording_id', 'block_id', 'block_index', 'conversation_type',
-                 'start_s', 'end_s', 'duration_s'] + BLOCK_COUNTS[:6] + ['speech_density'] + BLOCK_COUNTS[6:])
+BLOCK_COUNTS = (
+    ['fan_n', 'man_n', 'fan_n_600', 'man_n_600', 'fan_speech_s', 'man_speech_s']
+    + [f'{p}_{r}' for p in PREDICTIONS for r in REGISTERS]
+    + [f'{p}_{s}_{r}' for p in PREDICTIONS for s in ('fan', 'man') for r in REGISTERS]
+)
+BLOCK_FIELDS = (
+    [
+        'group',
+        'family',
+        'split',
+        'recording_id',
+        'block_id',
+        'block_index',
+        'conversation_type',
+        'start_s',
+        'end_s',
+        'duration_s',
+    ]
+    + BLOCK_COUNTS[:6]
+    + ['speech_density']
+    + BLOCK_COUNTS[6:]
+)
 TOTALS = ['blocks', 'block_duration_s'] + BLOCK_COUNTS
 RECORDING_FIELDS = ['group', 'family', 'split', 'recording_id', 'its_path', 'recording_duration_s'] + TOTALS
 FAMILY_FIELDS = ['group', 'family', 'split', 'recordings', 'recording_duration_s'] + TOTALS
@@ -55,10 +73,15 @@ def register(label):
 def block_row(block, segments, recording_id, index):
     adults = [s for s in segments if s['speaker'] in automation.ADULTS]
     start, end = automation.seconds(block.attrib['startTime']), automation.seconds(block.attrib['endTime'])
-    row = dict(recording_id=recording_id, block_id=f"{recording_id}:{block.get('num', '')}",
-               block_index=index,
-               conversation_type=block.get('type', ''), start_s=round(start, 3), end_s=round(end, 3),
-               duration_s=round(end - start, 3))
+    row = dict(
+        recording_id=recording_id,
+        block_id=f"{recording_id}:{block.get('num', '')}",
+        block_index=index,
+        conversation_type=block.get('type', ''),
+        start_s=round(start, 3),
+        end_s=round(end, 3),
+        duration_s=round(end - start, 3),
+    )
     row.update({k: 0 for k in BLOCK_COUNTS})
     targets = []
     for s in adults:
@@ -77,8 +100,11 @@ def block_row(block, segments, recording_id, index):
     speech = row['fan_speech_s'] + row['man_speech_s']
     row['speech_density'] = round(speech / row['duration_s'], 4) if row['duration_s'] > 0 else ''
     row['fan_speech_s'], row['man_speech_s'] = round(row['fan_speech_s'], 3), round(row['man_speech_s'], 3)
-    return row, [s['end'] - s['start'] for s in adults if s['speaker'] == 'FAN'], \
-        [s['end'] - s['start'] for s in adults if s['speaker'] == 'MAN']
+    return (
+        row,
+        [s['end'] - s['start'] for s in adults if s['speaker'] == 'FAN'],
+        [s['end'] - s['start'] for s in adults if s['speaker'] == 'MAN'],
+    )
 
 
 def scan_its(path):
@@ -89,7 +115,7 @@ def scan_its(path):
     """
     recording_id = Path(path).stem
     rows, fan_h, man_h = [], np.zeros(len(HIST_BINS), int), np.zeros(len(HIST_BINS), int)
-    processing, conversation, duration, current = 0, 0, 0., None
+    processing, conversation, duration, current = 0, 0, 0.0, None
     for event, e in ET.iterparse(path, events=('start', 'end')):
         name = automation.tag(e)
         if name == 'Recording':
@@ -105,16 +131,21 @@ def scan_its(path):
             conversation += 1
             if not current['blocks']:
                 attrib = current['element'].attrib
-                current.update(blocks=True, low=automation.seconds(attrib['startTime']),
-                               high=automation.seconds(attrib['endTime']))
+                current.update(
+                    blocks=True, low=automation.seconds(attrib['startTime']), high=automation.seconds(attrib['endTime'])
+                )
             segments = automation.block_segments(e, processing, conversation, current['low'], current['high'])
             if name == 'Conversation':
                 row, fan, man = block_row(e, segments, recording_id, conversation)
                 rows.append(row)
                 for h, values in ((fan_h, fan), (man_h, man)):
                     if values:
-                        h += np.bincount(np.minimum(np.searchsorted(HIST_BINS, np.add(values, EPS), 'right') - 1,
-                                                    len(HIST_BINS) - 1), minlength=len(HIST_BINS))
+                        h += np.bincount(
+                            np.minimum(
+                                np.searchsorted(HIST_BINS, np.add(values, EPS), 'right') - 1, len(HIST_BINS) - 1
+                            ),
+                            minlength=len(HIST_BINS),
+                        )
             e.clear()
     if not processing:
         raise ValueError('No processing recordings found in ITS.')
@@ -127,6 +158,7 @@ def scan_its(path):
 def read_participants(path):
     """Family ID -> group, from the participant sheet (columns: group, then ID)."""
     from openpyxl import load_workbook
+
     book = load_workbook(path, read_only=True, data_only=True)
     families, id_col = {}, None
     try:
@@ -159,8 +191,9 @@ def discover(data, families):
             if not its:
                 notes.append(f'{group}/{name}: no ITS files.')
             files += [(group, name, p) for p in its]
-        notes += [f'Missing folder for {group}/{f}.' for f, g in sorted(families.items())
-                  if g == group and f not in present]
+        notes += [
+            f'Missing folder for {group}/{f}.' for f, g in sorted(families.items()) if g == group and f not in present
+        ]
     return files, notes
 
 
@@ -172,7 +205,7 @@ def _scan(item):
     group, family, path = item
     try:
         return item, scan_its(path), None
-    except Exception as error:  # a broken file is reported, the scan continues
+    except Exception as error:  # noqa: BLE001 - a broken file is reported, the scan continues
         return item, None, f'{type(error).__name__}: {error}'
 
 
@@ -212,11 +245,16 @@ class Tables:
             r.update(meta)
         self.writer.writerows(rows)
         self.n_blocks += len(rows)
-        rec = dict(meta, recording_id=Path(path).stem, its_path=str(Path(path).relative_to(self.data)),
-                   recording_duration_s=duration, blocks=len(rows))
+        rec = dict(
+            meta,
+            recording_id=Path(path).stem,
+            its_path=str(Path(path).relative_to(self.data)),
+            recording_duration_s=duration,
+            blocks=len(rows),
+        )
         for k in ['block_duration_s'] + BLOCK_COUNTS:
             rec[k] = round(sum(r['duration_s' if k == 'block_duration_s' else k] for r in rows), 3)
-        fam = self.families.setdefault(family, dict(meta, recordings=0, recording_duration_s=0.))
+        fam = self.families.setdefault(family, dict(meta, recordings=0, recording_duration_s=0.0))
         fam['recordings'] += 1
         for k in ['recording_duration_s'] + TOTALS:
             fam[k] = round(fam.get(k, 0) + rec[k], 3)
@@ -275,22 +313,40 @@ def thresholds(blocks, recordings, thresholds=THRESHOLDS):
                 eligible = in_scope & (blocks[fan] + blocks[man] >= n)
                 per_rec = np.bincount(blocks['recording'][eligible], minlength=len(recordings))[rec_index]
                 per_fam = np.bincount(rec_family, weights=per_rec, minlength=len(family_names)).astype(int)
-                total = lambda k: int(blocks[k][eligible].sum())
+                total = lambda k, eligible=eligible: int(blocks[k][eligible].sum())
                 targets, fan_t = total('fan_n_600') + total('man_n_600'), total('fan_n_600')
-                row = dict(scope=scope, rule=rule, min_count=n, families=len(family_names),
-                           recordings=len(rec_index), blocks=int(in_scope.sum()), eligible_blocks=int(eligible.sum()))
+                row = dict(
+                    scope=scope,
+                    rule=rule,
+                    min_count=n,
+                    families=len(family_names),
+                    recordings=len(rec_index),
+                    blocks=int(in_scope.sum()),
+                    eligible_blocks=int(eligible.sum()),
+                )
                 for label, counts in (('recording', per_rec), ('family', per_fam)):
                     for stat, v in zip(('min', 'median', 'max'), spread(counts)):
                         row[f'eligible_per_{label}_{stat}'] = v
                 for k in (1, 5, 10):
                     row[f'families_under_{k}_eligible'] = int((per_fam < k).sum())
-                row.update(targets=targets, fan_targets=fan_t, man_targets=targets - fan_t,
-                           fan_share=share(fan_t, targets), man_share=share(targets - fan_t, targets))
+                row.update(
+                    targets=targets,
+                    fan_targets=fan_t,
+                    man_targets=targets - fan_t,
+                    fan_share=share(fan_t, targets),
+                    man_share=share(targets - fan_t, targets),
+                )
                 for prefix in PREDICTIONS:
                     cds, ads, unknown = (total(f'{prefix}_{r}') for r in REGISTERS)
-                    row.update({f'{prefix}_cds': cds, f'{prefix}_ads': ads, f'{prefix}_unknown': unknown,
-                                f'{prefix}_cds_share': share(cds, targets),
-                                f'{prefix}_cds_share_of_known': share(cds, cds + ads)})
+                    row.update(
+                        {
+                            f'{prefix}_cds': cds,
+                            f'{prefix}_ads': ads,
+                            f'{prefix}_unknown': unknown,
+                            f'{prefix}_cds_share': share(cds, targets),
+                            f'{prefix}_cds_share_of_known': share(cds, cds + ads),
+                        }
+                    )
                 out.append(row)
     return out
 
@@ -308,9 +364,9 @@ BLUE, ORANGE, INK, MUTED = '#257de0', '#f47230', '#191919', '#666666'
 
 def _axes(plt, nrows=1, title=''):
     fig, axes = plt.subplots(nrows, 2, figsize=(10, 3.6 * nrows), squeeze=False, sharey='row')
-    fig.suptitle(title, color=INK, x=.01, ha='left', fontsize=12)
+    fig.suptitle(title, color=INK, x=0.01, ha='left', fontsize=12)
     for ax in axes.flat:
-        ax.grid(axis='y', color='#e6e6e6', linewidth=.6)
+        ax.grid(axis='y', color='#e6e6e6', linewidth=0.6)
         ax.set_axisbelow(True)
         for side in ('top', 'right'):
             ax.spines[side].set_visible(False)
@@ -322,8 +378,10 @@ def _axes(plt, nrows=1, title=''):
 
 def plots(out, blocks, recordings, hist, threshold_rows):
     import matplotlib
+
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+    import matplotlib.ticker
 
     def save(fig, name):
         fig.tight_layout()
@@ -333,23 +391,39 @@ def plots(out, blocks, recordings, hist, threshold_rows):
     fig, axes = _axes(plt, title='Conversational blocks per recording')
     for ax, g in zip(axes[0], GROUPS):
         values = [r['blocks'] for r in recordings if r['group'] == g]
-        ax.hist(values, bins=30, color=BLUE, edgecolor='white', linewidth=.8)
+        ax.hist(values, bins=30, color=BLUE, edgecolor='white', linewidth=0.8)
         ax.set_title(f'{g} ({len(values)} recordings)', color=INK, fontsize=10, loc='left')
         ax.set_xlabel('Blocks per recording', color=MUTED, fontsize=9)
     axes[0][0].set_ylabel('Recordings', color=MUTED, fontsize=9)
     save(fig, 'blocks_per_recording.png')
 
     cap = 40
-    fig, axes = _axes(plt, 2, f'FAN and MAN utterances per block (counts above {cap} shown at {cap})')
-    for i, (rule, (fan, man)) in enumerate(RULES.items()):
+    rules = list(RULES.items())
+    same_rules = len(rules) == 2 and all(np.array_equal(blocks[x], blocks[y]) for x, y in zip(rules[0][1], rules[1][1]))
+    if same_rules:  # the 600 ms rule removes nothing: one row, said in the title, instead of two identical rows
+        rules = rules[:1]
+    title = f'FAN and MAN utterances per block (counts above {cap} shown at {cap})'
+    if same_rules:
+        title += '\nEvery utterance is at least 600 ms, so both counting rules give these counts'
+    fig, axes = _axes(plt, len(rules), title)
+    for i, (rule, (fan, man)) in enumerate(rules):
         for ax, g in zip(axes[i], GROUPS):
             keep = blocks['group'] == g
             for key, color, name in ((fan, BLUE, 'FAN'), (man, ORANGE, 'MAN')):
-                ax.hist(np.minimum(blocks[key][keep], cap), bins=np.arange(cap + 2) - .5, histtype='step',
-                        color=color, linewidth=2, label=name)
+                ax.hist(
+                    np.minimum(blocks[key][keep], cap),
+                    bins=np.arange(cap + 2) - 0.5,
+                    histtype='step',
+                    color=color,
+                    linewidth=2,
+                    label=name,
+                )
             ax.set_yscale('log')
-            ax.set_title(f"{g}, {'any length' if rule == 'any_length' else 'at least 600 ms'}",
-                         color=INK, fontsize=10, loc='left')
+            ax.yaxis.set_major_locator(matplotlib.ticker.LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
+            ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+            ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+            name = g if same_rules else f"{g}, {'any length' if rule == 'any_length' else 'at least 600 ms'}"
+            ax.set_title(name, color=INK, fontsize=10, loc='left')
             ax.set_xlabel('Utterances in block', color=MUTED, fontsize=9)
         axes[i][0].set_ylabel('Blocks (log scale)', color=MUTED, fontsize=9)
     axes[0][1].legend(frameon=False, fontsize=8)
@@ -358,8 +432,13 @@ def plots(out, blocks, recordings, hist, threshold_rows):
     fig, axes = _axes(plt, title='Block duration')
     bins = np.logspace(0, 3.5, 50)
     for ax, g in zip(axes[0], GROUPS):
-        ax.hist(np.maximum(blocks['duration_s'][blocks['group'] == g], 1), bins=bins, color=BLUE,
-                edgecolor='white', linewidth=.5)
+        ax.hist(
+            np.maximum(blocks['duration_s'][blocks['group'] == g], 1),
+            bins=bins,
+            color=BLUE,
+            edgecolor='white',
+            linewidth=0.5,
+        )
         ax.set_xscale('log')
         ax.set_title(g, color=INK, fontsize=10, loc='left')
         ax.set_xlabel('Seconds (log scale)', color=MUTED, fontsize=9)
@@ -371,7 +450,7 @@ def plots(out, blocks, recordings, hist, threshold_rows):
         for speaker, color in (('FAN', BLUE), ('MAN', ORANGE)):
             ax.step(HIST_BINS, hist[g, speaker], where='post', color=color, linewidth=2, label=speaker)
         ax.axvline(TARGET_SECONDS, color=INK, linewidth=1, linestyle='--')
-        ax.text(TARGET_SECONDS + .1, ax.get_ylim()[1] * .92, '600 ms', color=INK, fontsize=8)
+        ax.text(TARGET_SECONDS + 0.1, ax.get_ylim()[1] * 0.92, '600 ms', color=INK, fontsize=8)
         ax.set_xlim(0, 5)
         ax.set_title(g, color=INK, fontsize=10, loc='left')
         ax.set_xlabel('Seconds (0 to 5 shown)', color=MUTED, fontsize=9)
@@ -379,16 +458,45 @@ def plots(out, blocks, recordings, hist, threshold_rows):
     axes[0][1].legend(frameon=False, fontsize=8)
     save(fig, 'segment_duration.png')
 
-    fig, axes = _axes(plt, title='Predicted CDS share among targets in eligible blocks')
+    def series(g, rule, key):
+        rows = [r for r in threshold_rows if r['scope'] == g and r['rule'] == rule and r['targets']]
+        return [r['min_count'] for r in rows], [key(r) for r in rows]
+
+    known = lambda r: r['pred_cds_share_of_known'] if r['pred_cds_share_of_known'] != '' else np.nan
+    unknown = lambda r: r['pred_unknown'] / r['targets']
+    same = all(
+        series(g, 'any_length', known) == series(g, 'min_600ms', known)
+        and series(g, 'any_length', unknown) == series(g, 'min_600ms', unknown)
+        for g in GROUPS
+    )
+    title = 'Predicted CDS share of targets with a known register, by minimum block size'
+    if same:
+        title += '\nBoth counting rules give the same values'
+    fig, axes = _axes(plt, title=title)
+    lines = [('any_length', BLUE, 'CDS share of known' if same else 'CDS share of known, count any length')]
+    if not same:
+        lines.append(('min_600ms', ORANGE, 'CDS share of known, count 600 ms+'))
     for ax, g in zip(axes[0], GROUPS):
-        for rule, color, name in (('any_length', BLUE, 'Count any length'), ('min_600ms', ORANGE, 'Count 600 ms+')):
-            rows = [r for r in threshold_rows if r['scope'] == g and r['rule'] == rule and r['pred_cds_share'] != '']
-            ax.plot([r['min_count'] for r in rows], [r['pred_cds_share'] for r in rows], color=color,
-                    linewidth=2, marker='o', markersize=5, label=name)
+        for rule, color, name in lines:
+            x, y = series(g, rule, known)
+            ax.plot(x, y, color=color, linewidth=2, marker='o', markersize=5, label=name)
+        x, y = series(g, 'any_length', unknown)
+        ax.plot(
+            x,
+            y,
+            color=MUTED,
+            linewidth=1.5,
+            linestyle='--',
+            marker='o',
+            markersize=4,
+            label='Unknown register, share of all',
+        )
+        ax.set_ylim(0, 1)
+        ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1))
         ax.set_xticks(THRESHOLDS)
         ax.set_title(g, color=INK, fontsize=10, loc='left')
         ax.set_xlabel('Minimum FAN + MAN utterances per block', color=MUTED, fontsize=9)
-    axes[0][0].set_ylabel('CDS share of targets', color=MUTED, fontsize=9)
+    axes[0][0].set_ylabel('Share of targets', color=MUTED, fontsize=9)
     axes[0][1].legend(frameon=False, fontsize=8)
     save(fig, 'cds_share_by_threshold.png')
 
@@ -419,22 +527,36 @@ def run(data, participants, out, jobs=1, progress=None):
     write_csv(out / 'recordings.csv', recordings, RECORDING_FIELDS)
     write_csv(out / 'families.csv', family_rows, FAMILY_FIELDS)
     write_csv(out / 'thresholds.csv', threshold_rows)
-    write_csv(out / 'segment_durations.csv',
-              [dict(bin_start_s=round(b, 2), **{f'{g}_{s}': int(hist[g, s][i]) for g in GROUPS for s in ('FAN', 'MAN')})
-               for i, b in enumerate(HIST_BINS)])
+    write_csv(
+        out / 'segment_durations.csv',
+        [
+            dict(bin_start_s=round(b, 2), **{f'{g}_{s}': int(hist[g, s][i]) for g in GROUPS for s in ('FAN', 'MAN')})
+            for i, b in enumerate(HIST_BINS)
+        ],
+    )
     if tables.n_blocks:
         plots(out, blocks, recordings, hist, threshold_rows)
     by_group = Counter(r['group'] for r in recordings)
-    log = [f'Block statistics, ANVUREL {automation.VERSION}', f'Started {started:%Y-%m-%d %H:%M:%S}',
-           f'Finished {datetime.now():%Y-%m-%d %H:%M:%S}', f'Data: {data}', f'Participants: {Path(participants).resolve()}',
-           f'Families in scope: {len(family_rows)} '
-           f"({', '.join(f'{g} {sum(f['group'] == g for f in family_rows)}' for g in GROUPS)})",
-           f"Recordings read: {len(recordings)} ({', '.join(f'{g} {by_group[g]}' for g in GROUPS)})",
-           f'Blocks: {tables.n_blocks}', f'Target minimum duration: {TARGET_SECONDS} s',
-           'Gold-standard families: ' + ', '.join(sorted(GS_FAMILIES)), '', 'Notes:'] + (notes or ['none'])
+    log = [
+        f'Block statistics, ANVUREL {automation.VERSION}',
+        f'Started {started:%Y-%m-%d %H:%M:%S}',
+        f'Finished {datetime.now():%Y-%m-%d %H:%M:%S}',
+        f'Data: {data}',
+        f'Participants: {Path(participants).resolve()}',
+        f'Families in scope: {len(family_rows)} '
+        f"({', '.join(f'{g} {sum(f['group'] == g for f in family_rows)}' for g in GROUPS)})",
+        f"Recordings read: {len(recordings)} ({', '.join(f'{g} {by_group[g]}' for g in GROUPS)})",
+        f'Blocks: {tables.n_blocks}',
+        f'Target minimum duration: {TARGET_SECONDS} s',
+        'Gold-standard families: ' + ', '.join(sorted(GS_FAMILIES)),
+        '',
+        'Notes:',
+    ] + (notes or ['none'])
     log += ['', f'Files that could not be read: {len(errors)}'] + errors
     (out / 'run_log.txt').write_text('\n'.join(log) + '\n', encoding='utf-8')
-    return dict(blocks=tables.n_blocks, recordings=len(recordings), families=len(family_rows), errors=errors, notes=notes)
+    return dict(
+        blocks=tables.n_blocks, recordings=len(recordings), families=len(family_rows), errors=errors, notes=notes
+    )
 
 
 def main(argv=None):
@@ -442,16 +564,22 @@ def main(argv=None):
     parser.add_argument('--data', required=True, help='Folder that holds the NH and HA folders (read only).')
     parser.add_argument('--participants', required=True, help='Participants.xlsx listing the in-scope families.')
     parser.add_argument('--out', required=True, help='New or empty output folder.')
-    parser.add_argument('--jobs', type=int, default=max(1, min(8, (os.cpu_count() or 2) - 1)),
-                        help='Files read in parallel (default: CPU count minus one, at most 8).')
+    parser.add_argument(
+        '--jobs',
+        type=int,
+        default=max(1, min(8, (os.cpu_count() or 2) - 1)),
+        help='Files read in parallel (default: CPU count minus one, at most 8).',
+    )
     args = parser.parse_args(argv)
 
     def progress(i, n, path):
         print(f'\r{i}/{n} {Path(path).name[:60]:<60}', end='', file=sys.stderr, flush=True)
 
     summary = run(args.data, args.participants, args.out, args.jobs, progress)
-    print(f"\nRead {summary['recordings']} recordings from {summary['families']} families: "
-          f"{summary['blocks']} blocks. Unreadable files: {len(summary['errors'])}. Output: {args.out}")
+    print(
+        f"\nRead {summary['recordings']} recordings from {summary['families']} families: "
+        f"{summary['blocks']} blocks. Unreadable files: {len(summary['errors'])}. Output: {args.out}"
+    )
     return 1 if summary['errors'] else 0
 
 

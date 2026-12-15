@@ -1,9 +1,24 @@
 # Build with: pyinstaller --clean anvurel.spec
+import re
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+                                                 VarFileInfo, VarStruct, VSVersionInfo)
 
 ROOT = Path(SPECPATH)
-datas, binaries, hiddenimports = [], [], []
+VERSION = re.search(r"VERSION = '([^']+)'", (ROOT / 'automation.py').read_text(encoding='utf-8')).group(1)
+NUMBERS = tuple(int(x) for x in VERSION.split('.')) + (0,)
+VERSION_INFO = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=NUMBERS, prodvers=NUMBERS),
+    kids=[StringFileInfo([StringTable('040904B0', [
+              StringStruct('FileDescription', 'ANVUREL Annotation Assistant'),
+              StringStruct('ProductName', 'ANVUREL'),
+              StringStruct('FileVersion', VERSION),
+              StringStruct('ProductVersion', VERSION),
+              StringStruct('OriginalFilename', 'ANVUREL.exe'),
+              StringStruct('InternalName', 'ANVUREL')])]),
+          VarFileInfo([VarStruct('Translation', [1033, 1200])])])
+datas, binaries, hiddenimports = [(str(ROOT / 'assets' / 'anvurel.ico'), 'assets')], [], []
 for package in ('parselmouth', 'faster_whisper', 'ctranslate2', 'av'):
     package_datas, package_binaries, package_hidden = collect_all(package)
     datas += package_datas
@@ -35,6 +50,8 @@ exe = EXE(
     upx=True,
     console=False,
     disable_windowed_traceback=False,
+    icon=str(ROOT / 'assets' / 'anvurel.ico'),
+    version=VERSION_INFO,
 )
 coll = COLLECT(
     exe,

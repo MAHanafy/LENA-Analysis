@@ -3,6 +3,7 @@
 Every manifest and export copies the settings and their SHA-256, so each output records the rules it
 was made with. Unknown keys and inconsistent values are rejected on load.
 """
+
 import copy
 import hashlib
 import json
@@ -41,9 +42,19 @@ DEFAULTS = {
     'seed': None,
 }
 
-INTEGERS = ('block_min_targets', 'block_min_targets_fallback', 'fallback_if_eligible_below', 'coders_per_block',
-            'gs_total_targets', 'gs_targets_per_cell', 'gs_cap_per_family_cell', 'gs_max_targets_per_block',
-            'pilot_targets', 'practice_targets', 'pilot_families')
+INTEGERS = (
+    'block_min_targets',
+    'block_min_targets_fallback',
+    'fallback_if_eligible_below',
+    'coders_per_block',
+    'gs_total_targets',
+    'gs_targets_per_cell',
+    'gs_cap_per_family_cell',
+    'gs_max_targets_per_block',
+    'pilot_targets',
+    'practice_targets',
+    'pilot_families',
+)
 FRACTIONS = ('supervisor_check_fraction', 'kappa_target_speaker_register')
 ADULT_TARGETS = ('FAN', 'MAN')
 GS_CELLS = 4  # NH-FAN, NH-MAN, HA-FAN, HA-MAN
@@ -89,16 +100,26 @@ def validate(value):
     if value['pause_refinement'] is not False:
         problems.append('pause_refinement must stay false in Stage 1')
     speakers = value['target_speakers']
-    if not isinstance(speakers, list) or not speakers or any(s not in ADULT_TARGETS for s in speakers) \
-            or len(set(speakers)) != len(speakers):
+    if (
+        not isinstance(speakers, list)
+        or not speakers
+        or any(s not in ADULT_TARGETS for s in speakers)
+        or len(set(speakers)) != len(speakers)
+    ):
         problems.append('target_speakers must list FAN and/or MAN once each')
     for key in ('gs_families', 'coders'):
         items = value[key]
-        if not isinstance(items, list) or not all(isinstance(x, str) and x.strip() for x in items) \
-                or len(set(items)) != len(items):
+        if (
+            not isinstance(items, list)
+            or not all(isinstance(x, str) and x.strip() for x in items)
+            or len(set(items)) != len(items)
+        ):
             problems.append(f'{key} must be a list of distinct IDs')
-    if isinstance(value['coders'], list) and isinstance(value['coders_per_block'], int) \
-            and value['coders_per_block'] > len(value['coders']):
+    if (
+        isinstance(value['coders'], list)
+        and isinstance(value['coders_per_block'], int)
+        and value['coders_per_block'] > len(value['coders'])
+    ):
         problems.append('coders_per_block cannot exceed the number of coders')
     if isinstance(value['coders'], list) and {value['correction_reviewer'], value['supervisor']} & set(value['coders']):
         problems.append('the correction reviewer and supervisor must not also be coders')

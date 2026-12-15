@@ -1,0 +1,45 @@
+# Exact versions every build and setup installs. Regenerate in a clean Python 3.12 environment with:
+#   python -m pip install -r requirements.txt -r requirements-transcription.txt pyinstaller ruff
+#   python -m pip freeze > constraints.txt
+altgraph==0.17.5
+anyio==4.16.0
+av==19.1.0
+click==8.5.1
+colorama==0.4.6
+contourpy==1.4.0
+ctranslate2==4.9.3
+cycler==0.12.1
+et_xmlfile==2.0.0
+faster-whisper==1.2.1
+filelock==4.6.1
+flatbuffers==26.12.11
+fonttools==4.69.1
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+huggingface_hub==2.7.0
+idna==3.22
+kiwisolver==1.5.1
+matplotlib==3.11.2
+numpy==2.5.5
+onnxruntime==1.32.0
+openpyxl==3.1.5
+packaging==26.4
+pefile==2024.8.26
+pillow==13.0.0
+praat-parselmouth==0.4.7
+protobuf==7.37.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+pyparsing==3.3.3
+python-dateutil==4.0.0
+pywin32-ctypes==0.2.3
+PyYAML==6.0.5
+ruff==0.17.7
+tokenizers==0.23.3
+tqdm==4.70.1
+truststore==0.10.5
+typing_extensions==4.16.0
+tzdata==2026.6

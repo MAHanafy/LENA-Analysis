@@ -1,4 +1,5 @@
 """Snapshot transcript drafts and map their cues to approved audio clips."""
+
 from __future__ import annotations
 
 import csv
@@ -9,9 +10,20 @@ from pathlib import Path
 import core
 import transcripts
 
-FIELDS = ('sample_id', 'interval', 'segment', 'excerpt_start', 'excerpt_end',
-          'source_start', 'source_end', 'clip_start', 'clip_end', 'text',
-          'partial_cue', 'draft')
+FIELDS = (
+    'sample_id',
+    'interval',
+    'segment',
+    'excerpt_start',
+    'excerpt_end',
+    'source_start',
+    'source_end',
+    'clip_start',
+    'clip_end',
+    'text',
+    'partial_cue',
+    'draft',
+)
 
 
 def prepare_export(run, selected):
@@ -27,9 +39,11 @@ def prepare_export(run, selected):
     document = transcripts.load(run)
     if document is None:
         return None
-    if (document['audio_sha256'] != metadata['excerpt_sha256']
-            or abs(document['source_offset'] - metadata['source_offset']) > 1e-6
-            or abs(document['duration'] - metadata['duration']) > 1e-6):
+    if (
+        document['audio_sha256'] != metadata['excerpt_sha256']
+        or abs(document['source_offset'] - metadata['source_offset']) > 1e-6
+        or abs(document['duration'] - metadata['duration']) > 1e-6
+    ):
         raise ValueError('Transcript and annotations refer to different audio or excerpt times.')
     try:
         json.dumps(document, ensure_ascii=False, allow_nan=False)
@@ -39,8 +53,7 @@ def prepare_export(run, selected):
     seen = set()
     rate = core.audio_info(run / 'excerpt.wav')['rate']
     for index, row in selected:
-        if (not isinstance(index, int) or isinstance(index, bool)
-                or not 0 <= index < len(annotations) or index in seen):
+        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(annotations) or index in seen:
             raise ValueError('Each exported interval needs a unique current annotation index.')
         seen.add(index)
         if row != annotations[index] or not core.valid(row) or core.signature(row) not in approvals:
@@ -54,15 +67,23 @@ def prepare_export(run, selected):
             end = min(clip_end, segment['end'])
             if end <= start:
                 continue
-            partial = (segment.get('clipped') is True
-                       or start > segment['start'] + 1e-9
-                       or end < segment['end'] - 1e-9)
-            records.append(dict(sample_id=f'interval_{index+1:05d}', interval=index+1,
-                segment=segment_index, excerpt_start=start, excerpt_end=end,
-                source_start=metadata['source_offset'] + start,
-                source_end=metadata['source_offset'] + end,
-                clip_start=start-clip_start, clip_end=end-clip_start,
-                text='' if partial else segment['text'], partial_cue=partial, draft=True))
+            partial = segment.get('clipped') is True or start > segment['start'] + 1e-9 or end < segment['end'] - 1e-9
+            records.append(
+                dict(
+                    sample_id=f'interval_{index + 1:05d}',
+                    interval=index + 1,
+                    segment=segment_index,
+                    excerpt_start=start,
+                    excerpt_end=end,
+                    source_start=metadata['source_offset'] + start,
+                    source_end=metadata['source_offset'] + end,
+                    clip_start=start - clip_start,
+                    clip_end=end - clip_start,
+                    text='' if partial else segment['text'],
+                    partial_cue=partial,
+                    draft=True,
+                )
+            )
     return {'rows': records}
 
 

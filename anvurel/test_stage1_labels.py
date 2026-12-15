@@ -1,9 +1,9 @@
 """Stage 1 coding scheme, label storage, review queues and the coding tab, on synthetic data."""
+
 import json
-import time
 import tkinter as tk
-from tkinter import ttk
 import unittest
+from tkinter import ttk
 from unittest.mock import patch
 
 import app
@@ -13,22 +13,29 @@ from test_blocks import Project
 
 
 def complete(**change):
-    values = dict(labels.blank(), speaker='FAN', register='CDS', addressee='child', boundary='B0',
-                  confidentiality='non_sensitive')
+    values = dict(
+        labels.blank(), speaker='FAN', register='CDS', addressee='child', boundary='B0', confidentiality='non_sensitive'
+    )
     values.update(change)
     return values
 
 
 class SchemeTests(unittest.TestCase):
     def test_problems_name_each_missing_item(self):
-        self.assertEqual(labels.problems(labels.blank(), 'training'),
-                         ['speaker', 'register', 'boundary code', 'confidentiality'])
-        self.assertEqual(labels.problems(complete(addressee=''), 'GS'), ['addressee (required for gold-standard blocks)'])
+        self.assertEqual(
+            labels.problems(labels.blank(), 'training'), ['speaker', 'register', 'boundary code', 'confidentiality']
+        )
+        self.assertEqual(
+            labels.problems(complete(addressee=''), 'GS'), ['addressee (required for gold-standard blocks)']
+        )
         self.assertEqual(labels.problems(complete(addressee=''), 'training'), [])
         self.assertEqual(labels.problems(complete(speaker='JUNK'), 'training'), ['speaker junk reason'])
         self.assertEqual(labels.problems(complete(register='JUNK', register_junk_reason='tv_media'), 'training'), [])
         self.assertEqual(labels.problems(complete(boundary='B1'), 'training'), ['a boundary reason for B1'])
-        self.assertEqual(labels.problems(complete(boundary='B2', boundary_reasons=['noise', 'oops']), 'training'), ['boundary reasons'])
+        self.assertEqual(
+            labels.problems(complete(boundary='B2', boundary_reasons=['noise', 'oops']), 'training'),
+            ['boundary reasons'],
+        )
 
     def test_clean_and_three_code_view(self):
         value = labels.clean(complete(speaker_junk_reason='tv_media', boundary_reasons=['noise'], notes='  ok '))
@@ -52,11 +59,17 @@ class StorageTests(Project):
     def test_record_keeps_lena_fields_and_resubmission_supersedes(self):
         before = self.recordings_digest()
         first = self.submit(self.targets[0], complete())
-        self.assertEqual((first['lena_speaker'], first['mode'], first['split'], first['boundary_3code']), ('FAN', 'blind', 'GS', 'B0'))
+        self.assertEqual(
+            (first['lena_speaker'], first['mode'], first['split'], first['boundary_3code']),
+            ('FAN', 'blind', 'GS', 'B0'),
+        )
         self.assertEqual(first['utterance_id'], f"{self.gs['block_id']}:1")
         self.assertIn(first['predicted_register'], ('CDS', 'ADS', 'unknown'))
         self.assertEqual(first['seconds_spent'], 12.3)
-        second = self.submit(self.targets[0], complete(register='ADS', addressee='adult', boundary='B3', boundary_reasons=['mixed_register']))
+        second = self.submit(
+            self.targets[0],
+            complete(register='ADS', addressee='adult', boundary='B3', boundary_reasons=['mixed_register']),
+        )
         self.assertEqual(second['supersedes'], first['record_id'])
         lines = (self.project / 'labels' / 'C01.jsonl').read_text(encoding='utf-8').splitlines()
         self.assertEqual(len(lines), 2)
@@ -77,7 +90,11 @@ class StorageTests(Project):
 
     def test_review_and_correction_queues(self):
         self.submit(self.targets[0], complete(confidentiality='sensitive'))
-        self.submit(self.targets[1], complete(confidentiality='uncertain', boundary='B2', boundary_reasons=['truncated_end']), coder='C02')
+        self.submit(
+            self.targets[1],
+            complete(confidentiality='uncertain', boundary='B2', boundary_reasons=['truncated_end']),
+            coder='C02',
+        )
         review, flagged = labels.review_queue(self.project, self.settings)
         self.assertEqual([r['confidentiality'] for r in review], ['sensitive', 'uncertain'])
         self.assertEqual(flagged, [self.gs['block_id']])
@@ -90,10 +107,13 @@ class CodingTabTests(Project):
         super().setUp()
         blocks.build_index(self.project)
         self.errors, self.played = [], []
-        patch.object(app.messagebox, 'showerror', side_effect=lambda title, text, **kw: self.errors.append(str(text))).start()
+        patch.object(
+            app.messagebox, 'showerror', side_effect=lambda title, text, **kw: self.errors.append(str(text))
+        ).start()
         patch('winsound.PlaySound', side_effect=lambda path, flags: self.played.append(path)).start()
         self.addCleanup(patch.stopall)
-        self.tk = tk.Tk(); self.tk.withdraw()
+        self.tk = tk.Tk()
+        self.tk.withdraw()
         self.application = app.Application(self.tk)
         self.application.stage1_load(self.project)
         self.tk.update()
@@ -110,8 +130,11 @@ class CodingTabTests(Project):
 
     def open_block(self, family):
         a = self.application
-        a.coding_coder.set('C03'); a.coding_family.set(family); a.coding_refresh()
-        a.coding_tree.selection_set('0'); self.tk.update()
+        a.coding_coder.set('C03')
+        a.coding_family.set(family)
+        a.coding_refresh()
+        a.coding_tree.selection_set('0')
+        self.tk.update()
 
     def fill(self, **change):
         a = self.application
@@ -137,9 +160,13 @@ class CodingTabTests(Project):
         a.coding_play_block()
         self.assertEqual(a.coding_widgets[0].cget('state'), 'normal')
         self.fill(speaker='MAN')
-        a.coding_submit(); self.tk.update()
+        a.coding_submit()
+        self.tk.update()
         record = labels.read(self.project, 'C03')[-1]
-        self.assertEqual((record['mode'], record['speaker'], record['lena_speaker'], record['target_number']), ('blind', 'MAN', 'FAN', 1))
+        self.assertEqual(
+            (record['mode'], record['speaker'], record['lena_speaker'], record['target_number']),
+            ('blind', 'MAN', 'FAN', 1),
+        )
         self.assertEqual(tree.selection(), ('1',), 'moves to the next uncoded target')
         self.assertEqual(tree.set('0', 'lena'), 'FAN', 'predictions appear once the target is submitted')
         self.assertEqual(tree.set('1', 'lena'), 'hidden')
@@ -157,12 +184,14 @@ class CodingTabTests(Project):
         a.coding_submit()
         self.assertEqual(self.errors, [])
         self.assertEqual(labels.read(self.project, 'C03')[-1]['mode'], 'assisted')
-        a.coding_show.set('Started'); a.coding_refresh()
+        a.coding_show.set('Started')
+        a.coding_refresh()
         self.assertEqual(len(a.coding_tree.get_children()), 1)
 
     def test_incomplete_form_is_marked_in_place(self):
         a = self.application
-        self.open_block('CI40'); a.coding_play_block()
+        self.open_block('CI40')
+        a.coding_play_block()
         self.fill(speaker='', boundary='B2', boundary_reasons=[])
         a.coding_submit()
         self.assertEqual(self.errors, [])
@@ -177,12 +206,18 @@ class CodingTabTests(Project):
 
     def test_queue_window_lists_flagged_items(self):
         a = self.application
-        self.open_block('CI40'); a.coding_play_block()
+        self.open_block('CI40')
+        a.coding_play_block()
         self.fill(confidentiality='sensitive', boundary='B2', boundary_reasons=['noise'])
         a.coding_submit()
-        a.coding_queues(); self.tk.update()
-        trees = [w for frame in a.coding_queue_window.winfo_children() for w in frame.winfo_children()
-                 if isinstance(w, ttk.Treeview)]
+        a.coding_queues()
+        self.tk.update()
+        trees = [
+            w
+            for frame in a.coding_queue_window.winfo_children()
+            for w in frame.winfo_children()
+            if isinstance(w, ttk.Treeview)
+        ]
         self.assertEqual([len(t.get_children()) for t in trees], [1, 1])
         a.coding_queue_window.destroy()
 

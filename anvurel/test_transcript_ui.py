@@ -1,15 +1,16 @@
 """Native transcript controls preserve timing and route work through the UI queue."""
-from pathlib import Path
+
 import queue
 import threading
 import tkinter as tk
+from pathlib import Path
 from tkinter import ttk
 from unittest.mock import Mock, patch
 
 import core
 import transcripts
-from transcript_ui import TranscriptUIMixin
 from test_automation import Fixture
+from transcript_ui import TranscriptUIMixin
 
 
 class TranscriptHarness(TranscriptUIMixin):
@@ -24,7 +25,11 @@ class TranscriptHarness(TranscriptUIMixin):
         self.tabs = ttk.Notebook(root)
         self.tabs.pack(fill='both', expand=True)
         self.review_tab, self.guided_tab, self.transcript_tab = [ttk.Frame(self.tabs) for _ in range(3)]
-        for title, page in [('Review', self.review_tab), ('Guided', self.guided_tab), ('Transcript', self.transcript_tab)]:
+        for title, page in [
+            ('Review', self.review_tab),
+            ('Guided', self.guided_tab),
+            ('Transcript', self.transcript_tab),
+        ]:
             self.tabs.add(page, text=title)
         self.tree = ttk.Treeview(self.review_tab)
         self.tree.pack()
@@ -82,6 +87,7 @@ class TranscriptHarness(TranscriptUIMixin):
             raise ValueError('Busy')
         self.busy = True
         self.cancel.clear()
+
         def worker():
             try:
                 task()
@@ -89,6 +95,7 @@ class TranscriptHarness(TranscriptUIMixin):
                 self.worker_errors.append(error)
             finally:
                 self.events.put(('idle',))
+
         thread = threading.Thread(target=worker)
         self.threads.append(thread)
         thread.start()
@@ -110,7 +117,7 @@ class TranscriptHarness(TranscriptUIMixin):
 class TranscriptUITests(Fixture):
     def setUp(self):
         super().setUp()
-        self.run = core.prepare(self.source, self.root / 'runs', offset=.5, length=4)
+        self.run = core.prepare(self.source, self.root / 'runs', offset=0.5, length=4)
         self.window = tk.Tk()
         self.window.withdraw()
         self.a = TranscriptHarness(self.window, self.run, self.root / 'models')
@@ -125,13 +132,14 @@ class TranscriptUITests(Fixture):
         self.window.destroy()
         super().tearDown()
 
-    def import_source(self, start=.8, end=1.1, text='Check the words'):
+    def import_source(self, start=0.8, end=1.1, text='Check the words'):
         path = self.root / 'words.json'
         import json
+
         path.write_text(json.dumps({'segments': [{'start': start, 'end': end, 'text': text}]}), encoding='utf-8')
         return path
 
-    def attached(self, start=.8, end=1.1):
+    def attached(self, start=0.8, end=1.1):
         transcripts.import_transcript(self.run, self.import_source(start, end))
         self.a.load_transcript_for_run()
         self.window.update()
@@ -145,15 +153,15 @@ class TranscriptUITests(Fixture):
         self.assertEqual(self.a.errors, [])
         self.assertEqual(self.a.worker_errors, [])
         segment = self.a.transcript_document['segments'][0]
-        self.assertAlmostEqual(segment['start'], .8)
-        self.assertAlmostEqual(segment['end'], 1.)
+        self.assertAlmostEqual(segment['start'], 0.8)
+        self.assertAlmostEqual(segment['end'], 1.0)
         self.assertIn('Original 1.300 to 1.500', self.a.transcript_segment_detail.get())
         self.a.play_transcript_segment()
-        self.a.play_range.assert_called_once_with(.8, 1., context=0., loop=False)
+        self.a.play_range.assert_called_once_with(0.8, 1.0, context=0.0, loop=False)
         self.a.show_transcript_annotation()
         selected = self.a.rows[self.a.selected_index()]
-        self.assertLessEqual(selected['start'], .8)
-        self.assertGreaterEqual(selected['end'], 1.)
+        self.assertLessEqual(selected['start'], 0.8)
+        self.assertGreaterEqual(selected['end'], 1.0)
         self.assertEqual(self.a.vars['filter'].get(), 'All')
         self.assertEqual(self.a.tabs.select(), str(self.a.guided_tab))
         self.assertIn('Check these words', self.a.transcript_preview.get())
@@ -161,14 +169,14 @@ class TranscriptUITests(Fixture):
 
     def test_preview_only_includes_overlapping_text(self):
         self.attached()
-        self.a.update_transcript_selection({'start': 2., 'end': 3.})
+        self.a.update_transcript_selection({'start': 2.0, 'end': 3.0})
         self.assertNotIn('Check the words', self.a.transcript_preview.get())
         self.assertIn('no text overlaps', self.a.transcript_preview.get())
-        self.a.update_transcript_selection({'start': .7, 'end': .9})
+        self.a.update_transcript_selection({'start': 0.7, 'end': 0.9})
         self.assertIn('Check the words', self.a.transcript_preview.get())
 
     def test_annotation_jump_uses_largest_overlap_when_text_spans_candidates(self):
-        self.attached(start=1., end=2.6)
+        self.attached(start=1.0, end=2.6)
         self.a.show_transcript_annotation()
         selected = self.a.rows[self.a.selected_index()]
         self.assertGreater(selected['start'], 1.5)
@@ -200,6 +208,7 @@ class TranscriptUITests(Fixture):
         self.attached()
         path = self.run / 'transcript.json'
         import json
+
         document = json.loads(path.read_text(encoding='utf-8'))
         document['audio_sha256'] = '0' * 64
         path.write_text(json.dumps(document), encoding='utf-8')
@@ -212,7 +221,7 @@ class TranscriptUITests(Fixture):
 
     def test_saved_transcript_changes_require_refresh_before_play(self):
         self.attached()
-        transcripts.import_transcript(self.run, self.import_source(2., 2.5, 'Replacement'))
+        transcripts.import_transcript(self.run, self.import_source(2.0, 2.5, 'Replacement'))
         self.a.play_transcript_segment()
         self.assertIn('Transcript changed', self.a.errors[-1])
         self.a.play_range.assert_not_called()
@@ -223,16 +232,21 @@ class TranscriptUITests(Fixture):
         contexts = []
         for variable in self.a.transcript_vars.values():
             original = variable.get
-            context = patch.object(variable, 'get', side_effect=lambda original=original: (
-                getter_threads.append(threading.get_ident()), original())[1])
+            context = patch.object(
+                variable,
+                'get',
+                side_effect=lambda original=original: (getter_threads.append(threading.get_ident()), original())[1],
+            )
             contexts.append(context)
             context.start()
         path = self.import_source()
         captured = {}
+
         def generated(run, **kwargs):
             captured.update(run=Path(run), thread=threading.get_ident(), **kwargs)
-            kwargs['progress'](.5, 'Half complete')
+            kwargs['progress'](0.5, 'Half complete')
             return transcripts.import_transcript(run, path)
+
         try:
             with patch.object(transcripts, 'generate', side_effect=generated):
                 self.a.generate_transcript()
@@ -256,12 +270,14 @@ class TranscriptUITests(Fixture):
         started, release = threading.Event(), threading.Event()
         path = self.import_source()
         captured = []
+
         def generated(run, **kwargs):
             captured.append(Path(run))
             started.set()
             if not release.wait(5):
                 raise RuntimeError('Test worker was not released')
             return transcripts.import_transcript(run, path)
+
         other = core.prepare(self.source, self.root / 'other_runs', length=4)
         with patch.object(transcripts, 'generate', side_effect=generated):
             self.a.generate_transcript()
@@ -280,7 +296,7 @@ class TranscriptUITests(Fixture):
     def test_invalid_import_is_reported_and_previous_draft_retained(self):
         self.attached()
         previous = (self.run / 'transcript.json').read_bytes()
-        self.a.import_transcript_file(self.import_source(0., 100.))
+        self.a.import_transcript_file(self.import_source(0.0, 100.0))
         self.a.finish_work()
         self.assertIn('beyond the excerpt', self.a.transcript_status.get())
         self.assertEqual((self.run / 'transcript.json').read_bytes(), previous)

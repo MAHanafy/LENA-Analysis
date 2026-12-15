@@ -1,8 +1,9 @@
 """Stage 1 tab: project settings, eligible block list, and block and target playback."""
+
 import os
 import secrets
-from pathlib import Path
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, ttk
 
 import blocks
@@ -12,9 +13,11 @@ import waveform
 
 MAX_ROWS = 2000
 CHOICES = {'stage1_group': ('All', 'NH', 'HA'), 'stage1_split': ('All', 'GS', 'training')}
-THRESHOLD_KEYS = (('block_min_targets', 'Minimum targets per block'),
-                  ('block_min_targets_fallback', 'Fallback minimum'),
-                  ('fallback_if_eligible_below', 'Use fallback when a family has fewer eligible blocks than'))
+THRESHOLD_KEYS = (
+    ('block_min_targets', 'Minimum targets per block'),
+    ('block_min_targets_fallback', 'Fallback minimum'),
+    ('fallback_if_eligible_below', 'Use fallback when a family has fewer eligible blocks than'),
+)
 
 
 class Stage1UIMixin:
@@ -25,7 +28,9 @@ class Stage1UIMixin:
         self.stage1_rows = []
         self.stage1_block = None
         self.stage1_items = []
-        names = ['stage1_project', 'stage1_data', 'stage1_participants', 'stage1_family'] + [k for k, _ in THRESHOLD_KEYS]
+        names = ['stage1_project', 'stage1_data', 'stage1_participants', 'stage1_family'] + [
+            k for k, _ in THRESHOLD_KEYS
+        ]
         self.stage1_vars = {name: tk.StringVar(value='') for name in names}
         self.stage1_vars['stage1_family'].set('All')
         for name, values in CHOICES.items():
@@ -36,72 +41,104 @@ class Stage1UIMixin:
     def make_stage1(self):
         page = self.stage1_tab
         v = self.stage1_vars
-        top = ttk.Frame(page); top.pack(fill='x')
+        top = ttk.Frame(page)
+        top.pack(fill='x')
         ttk.Label(top, text='Project folder').grid(row=0, column=0, sticky='w', padx=(0, 8), pady=3)
         ttk.Entry(top, textvariable=v['stage1_project'], state='readonly').grid(row=0, column=1, sticky='ew', pady=3)
-        bar = ttk.Frame(top); bar.grid(row=0, column=2, padx=(8, 0))
+        bar = ttk.Frame(top)
+        bar.grid(row=0, column=2, padx=(8, 0))
         ttk.Button(bar, text='New project', command=self.stage1_new).pack(side='left', padx=(0, 4))
         ttk.Button(bar, text='Open project', command=self.stage1_open).pack(side='left')
-        for row, (key, label, kind) in enumerate((('stage1_data', 'Data folder (read only)', 'dir'),
-                                                  ('stage1_participants', 'Participant sheet', 'file')), 1):
+        for row, (key, label, kind) in enumerate(
+            (('stage1_data', 'Data folder (read only)', 'dir'), ('stage1_participants', 'Participant sheet', 'file')), 1
+        ):
             ttk.Label(top, text=label).grid(row=row, column=0, sticky='w', padx=(0, 8), pady=3)
             ttk.Entry(top, textvariable=v[key]).grid(row=row, column=1, sticky='ew', pady=3)
-            ttk.Button(top, text='Browse', command=lambda key=key, kind=kind: self.stage1_browse(key, kind)).grid(row=row, column=2, sticky='w', padx=(8, 0))
+            ttk.Button(top, text='Browse', command=lambda key=key, kind=kind: self.stage1_browse(key, kind)).grid(
+                row=row, column=2, sticky='w', padx=(8, 0)
+            )
         top.columnconfigure(1, weight=1)
-        rule = ttk.Frame(page); rule.pack(fill='x', pady=4)
+        rule = ttk.Frame(page)
+        rule.pack(fill='x', pady=4)
         for key, label in THRESHOLD_KEYS:
             ttk.Label(rule, text=label).pack(side='left', padx=(0, 4))
             ttk.Entry(rule, textvariable=v[key], width=5).pack(side='left', padx=(0, 12))
         ttk.Button(rule, text='Save settings and scan blocks', command=self.stage1_scan).pack(side='left')
-        filters = ttk.Frame(page); filters.pack(fill='x', pady=4)
+        filters = ttk.Frame(page)
+        filters.pack(fill='x', pady=4)
         for key, label in (('stage1_group', 'Group'), ('stage1_split', 'Split')):
             ttk.Label(filters, text=label).pack(side='left', padx=(0, 4))
             box = ttk.Combobox(filters, textvariable=v[key], values=CHOICES[key], state='readonly', width=9)
-            box.pack(side='left', padx=(0, 12)); box.bind('<<ComboboxSelected>>', lambda e: self.stage1_render())
+            box.pack(side='left', padx=(0, 12))
+            box.bind('<<ComboboxSelected>>', lambda e: self.stage1_render())
         ttk.Label(filters, text='Family').pack(side='left', padx=(0, 4))
-        self.stage1_family_box = ttk.Combobox(filters, textvariable=v['stage1_family'], values=('All',), state='readonly', width=10)
+        self.stage1_family_box = ttk.Combobox(
+            filters, textvariable=v['stage1_family'], values=('All',), state='readonly', width=10
+        )
         self.stage1_family_box.pack(side='left', padx=(0, 12))
         self.stage1_family_box.bind('<<ComboboxSelected>>', lambda e: self.stage1_render())
-        ttk.Label(filters, textvariable=self.stage1_summary, wraplength=760).pack(side='left', padx=8)
-        lists = ttk.Frame(page); lists.pack(fill='both', expand=True)
-        self.stage1_tree = self._stage1_table(lists,
+        ttk.Label(filters, textvariable=self.stage1_summary, wraplength=theme.px(760)).pack(side='left', padx=8)
+        lists = ttk.Frame(page)
+        lists.pack(fill='both', expand=True)
+        self.stage1_tree = self._stage1_table(
+            lists,
             ('family', 'split', 'recording', 'block', 'start', 'duration', 'fan', 'man', 'threshold'),
             ('Family', 'Split', 'Recording', 'Block', 'Start s', 'Length s', 'FAN', 'MAN', 'Minimum'),
-            (60, 62, 190, 55, 80, 65, 45, 45, 65), side='left')
+            (60, 62, 190, 55, 80, 65, 45, 45, 65),
+            side='left',
+        )
         self.stage1_tree.bind('<<TreeviewSelect>>', self.stage1_select)
-        self.stage1_segments = self._stage1_table(lists,
+        self.stage1_segments = self._stage1_table(
+            lists,
             ('target', 'speaker', 'start', 'end', 'duration', 'role'),
             ('Target', 'Speaker', 'Start s', 'End s', 'Length s', 'Role'),
-            (50, 60, 85, 85, 60, 70), side='right')
+            (50, 60, 85, 85, 60, 70),
+            side='right',
+        )
         self.stage1_segments.tag_configure('context', foreground='#6b6b6b')
         self.stage1_segments.bind('<<TreeviewSelect>>', lambda e: self.stage1_draw())
         self.stage1_canvas = tk.Canvas(page, height='84p', background=theme.SURFACE, highlightthickness=0)
         self.stage1_view = None
         self.stage1_canvas.pack(fill='x', pady=5)
         self.stage1_canvas.bind('<Configure>', lambda e: self.stage1_draw())
-        ttk.Label(page, textvariable=self.stage1_info, wraplength=1150).pack(anchor='w')
-        sound = ttk.Frame(page); sound.pack(fill='x', pady=4)
-        for label, command in (('Play block', self.stage1_play_block), ('Play selected segment', self.stage1_play_segment),
-                               ('Play segment with context', lambda: self.stage1_play_segment(context=True)),
-                               ('Stop', self.stop_audio)):
+        ttk.Label(page, textvariable=self.stage1_info, wraplength=theme.px(1150)).pack(anchor='w')
+        sound = ttk.Frame(page)
+        sound.pack(fill='x', pady=4)
+        for label, command in (
+            ('Play block', self.stage1_play_block),
+            ('Play selected segment', self.stage1_play_segment),
+            ('Play segment with context', lambda: self.stage1_play_segment(context=True)),
+            ('Stop', self.stop_audio),
+        ):
             ttk.Button(sound, text=label, command=command).pack(side='left', padx=(0, 6))
-        ttk.Label(page, text='Targets are FAN or MAN segments of at least the minimum length; other segments are context, shown and playable '
-                  'but not coded. LENA times and labels are shown as stored, and boundaries are not edited in Stage 1.',
-                  wraplength=1150).pack(anchor='w', pady=(2, 0))
+        ttk.Label(
+            page,
+            text='Targets are FAN or MAN segments of at least the minimum length; other segments are context, shown and playable '
+            'but not coded. LENA times and labels are shown as stored, and boundaries are not edited in Stage 1.',
+            wraplength=theme.px(1150),
+        ).pack(anchor='w', pady=(2, 0))
 
     def _stage1_table(self, parent, cols, titles, widths, side):
-        frame = ttk.Frame(parent); frame.pack(side=side, fill='both', expand=True, padx=(0, 6) if side == 'left' else 0)
+        frame = ttk.Frame(parent)
+        frame.pack(side=side, fill='both', expand=True, padx=(0, 6) if side == 'left' else 0)
         tree = ttk.Treeview(frame, columns=cols, show='headings', selectmode='browse', height=8)
         for c, title, width in zip(cols, titles, widths):
-            tree.heading(c, text=title); tree.column(c, width=width, anchor='w')
-        scroll = ttk.Scrollbar(frame, orient='vertical', command=tree.yview); tree.configure(yscrollcommand=scroll.set)
-        tree.pack(side='left', fill='both', expand=True); scroll.pack(side='right', fill='y')
+            tree.heading(c, text=title)
+            tree.column(c, width=theme.px(width), anchor='w')
+        scroll = ttk.Scrollbar(frame, orient='vertical', command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        tree.pack(side='left', fill='both', expand=True)
+        scroll.pack(side='right', fill='y')
         return tree
 
     # Project and settings
 
     def stage1_browse(self, key, kind):
-        path = filedialog.askdirectory() if kind == 'dir' else filedialog.askopenfilename(filetypes=[('Excel workbook', '*.xlsx')])
+        path = (
+            filedialog.askdirectory()
+            if kind == 'dir'
+            else filedialog.askopenfilename(filetypes=[('Excel workbook', '*.xlsx')])
+        )
         if path:
             self.stage1_vars[key].set(path)
 
@@ -115,13 +152,15 @@ class Stage1UIMixin:
         project.mkdir(parents=True, exist_ok=True)
         if any(project.iterdir()):
             raise ValueError('Choose an empty folder for a new Stage 1 project, or use Open project.')
-        value = stage1_settings.defaults(seed=secrets.randbelow(2 ** 31))
+        value = stage1_settings.defaults(seed=secrets.randbelow(2**31))
         sheet = Path(__file__).resolve().parent.parent / 'Meetings' / 'Participants.xlsx'
         if sheet.is_file():
             value['participants'] = str(sheet)
         stage1_settings.save(project, value)
         self.stage1_show(project, value)
-        self.stage1_summary.set('Project created. Check the data folder, participant sheet and thresholds, then choose Save settings and scan blocks.')
+        self.stage1_summary.set(
+            'Project created. Check the data folder, participant sheet and thresholds, then choose Save settings and scan blocks.'
+        )
 
     def stage1_open(self):
         path = filedialog.askdirectory(title='Choose a Stage 1 project folder')
@@ -146,7 +185,8 @@ class Stage1UIMixin:
         self.stage1_meta, self.stage1_rows, self.stage1_block, self.stage1_items = None, [], None, []
         v = self.stage1_vars
         v['stage1_project'].set(str(project))
-        v['stage1_data'].set(value['data_root']); v['stage1_participants'].set(value['participants'])
+        v['stage1_data'].set(value['data_root'])
+        v['stage1_participants'].set(value['participants'])
         for key, _ in THRESHOLD_KEYS:
             v[key].set(str(value[key]))
         self.stage1_render()
@@ -170,9 +210,19 @@ class Stage1UIMixin:
             stage1_settings.save(self.stage1_project, value)
             self.stage1_settings = value
             project, jobs = self.stage1_project, max(1, min(8, (os.cpu_count() or 2) - 1))
-            self.work(lambda: self.events.put(('stage1_scanned', project, blocks.build_index(
-                project, jobs, lambda i, n, p: self.events.put(('stage1_progress', i, n, str(p)))))))
+            self.work(
+                lambda: self.events.put(
+                    (
+                        'stage1_scanned',
+                        project,
+                        blocks.build_index(
+                            project, jobs, lambda i, n, p: self.events.put(('stage1_progress', i, n, str(p)))
+                        ),
+                    )
+                )
+            )
             self.stage1_summary.set('Scanning ITS files...')
+
         self.guard(action)
 
     def handle_stage1_event(self, event):
@@ -185,8 +235,11 @@ class Stage1UIMixin:
             self.guard(lambda: self.stage1_load(event[1]))
             meta = self.stage1_meta or {}
             problems = len(meta.get('errors', []))
-            self.status.set(f"Stage 1 scan finished: {meta.get('eligible_blocks', 0)} eligible blocks"
-                            + (f', {problems} files could not be read (see index.json)' if problems else '') + '.')
+            self.status.set(
+                f"Stage 1 scan finished: {meta.get('eligible_blocks', 0)} eligible blocks"
+                + (f', {problems} files could not be read (see index.json)' if problems else '')
+                + '.'
+            )
         return True
 
     def stage1_after_index(self):
@@ -202,8 +255,13 @@ class Stage1UIMixin:
     def stage1_filtered(self):
         v = self.stage1_vars
         group, split, family = v['stage1_group'].get(), v['stage1_split'].get(), v['stage1_family'].get()
-        return [r for r in self.stage1_rows if (group == 'All' or r['group'] == group)
-                and (split == 'All' or r['split'] == split) and (family == 'All' or r['family'] == family)]
+        return [
+            r
+            for r in self.stage1_rows
+            if (group == 'All' or r['group'] == group)
+            and (split == 'All' or r['split'] == split)
+            and (family == 'All' or r['family'] == family)
+        ]
 
     def stage1_render(self):
         tree = self.stage1_tree
@@ -216,17 +274,31 @@ class Stage1UIMixin:
             return
         rows = self.stage1_filtered()
         for i, r in enumerate(rows[:MAX_ROWS]):
-            tree.insert('', 'end', iid=str(i), values=(
-                r['family'], r['split'], r['recording_id'], r['block_id'].rsplit(':', 1)[-1], f"{r['start_s']:.2f}",
-                f"{r['duration_s']:.1f}", r['fan_targets'], r['man_targets'],
-                f"{r['threshold']}{' (fallback)' if r['threshold_rule'] == 'fallback' else ''}"))
+            tree.insert(
+                '',
+                'end',
+                iid=str(i),
+                values=(
+                    r['family'],
+                    r['split'],
+                    r['recording_id'],
+                    r['block_id'].rsplit(':', 1)[-1],
+                    f"{r['start_s']:.2f}",
+                    f"{r['duration_s']:.1f}",
+                    r['fan_targets'],
+                    r['man_targets'],
+                    f"{r['threshold']}{' (fallback)' if r['threshold_rule'] == 'fallback' else ''}",
+                ),
+            )
         self.stage1_visible = rows[:MAX_ROWS]
         meta = self.stage1_meta
         fallback = meta.get('fallback_families', [])
-        text = (f"{len(rows)} of {len(self.stage1_rows)} eligible blocks shown"
-                + (f' (first {MAX_ROWS} listed; filter by family to see the rest)' if len(rows) > MAX_ROWS else '')
-                + f" | {meta['families']} families, {meta['recordings']} recordings"
-                + (f" | fallback minimum used for {', '.join(fallback)}" if fallback else ''))
+        text = (
+            f"{len(rows)} of {len(self.stage1_rows)} eligible blocks shown"
+            + (f' (first {MAX_ROWS} listed; filter by family to see the rest)' if len(rows) > MAX_ROWS else '')
+            + f" | {meta['families']} families, {meta['recordings']} recordings"
+            + (f" | fallback minimum used for {', '.join(fallback)}" if fallback else '')
+        )
         self.stage1_summary.set(text)
 
     def stage1_selected_row(self):
@@ -238,6 +310,7 @@ class Stage1UIMixin:
     def stage1_select(self, event=None):
         if not self.stage1_tree.selection():
             return
+
         def action():
             self.stop_audio()
             row = self.stage1_selected_row()
@@ -246,16 +319,30 @@ class Stage1UIMixin:
             tree = self.stage1_segments
             tree.delete(*tree.get_children())
             for i, s in enumerate(items):
-                tree.insert('', 'end', iid=str(i), tags=('target' if s['target'] else 'context',), values=(
-                    s['target_number'] or '', s['speaker'], f"{s['start']:.3f}", f"{s['end']:.3f}",
-                    f"{s['duration']:.3f}", 'target' if s['target'] else 'context'))
+                tree.insert(
+                    '',
+                    'end',
+                    iid=str(i),
+                    tags=('target' if s['target'] else 'context',),
+                    values=(
+                        s['target_number'] or '',
+                        s['speaker'],
+                        f"{s['start']:.3f}",
+                        f"{s['end']:.3f}",
+                        f"{s['duration']:.3f}",
+                        'target' if s['target'] else 'context',
+                    ),
+                )
             first = next((str(i) for i, s in enumerate(items) if s['target']), None)
             if first is not None:
                 tree.selection_set(first)
-            self.stage1_info.set(f"{row['family']} ({row['group']}, {row['split']}) | {row['recording_id']} | block {row['block_id'].rsplit(':', 1)[-1]} "
-                                 f"({row['conversation_type']}) | {row['start_s']:.2f} to {row['end_s']:.2f} s | "
-                                 f"{row['targets']} targets: {row['fan_targets']} FAN, {row['man_targets']} MAN | {len(items) - row['targets']} context segments")
+            self.stage1_info.set(
+                f"{row['family']} ({row['group']}, {row['split']}) | {row['recording_id']} | block {row['block_id'].rsplit(':', 1)[-1]} "
+                f"({row['conversation_type']}) | {row['start_s']:.2f} to {row['end_s']:.2f} s | "
+                f"{row['targets']} targets: {row['fan_targets']} FAN, {row['man_targets']} MAN | {len(items) - row['targets']} context segments"
+            )
             self.stage1_draw()
+
         self.guard(action)
 
     def stage1_selected_segment(self):
@@ -285,13 +372,17 @@ class Stage1UIMixin:
 
     def stage1_play(self, start, end):
         import winsound
+
         self.stop_audio()
         row = self.stage1_block
         dest = self.stage1_project / 'cache' / 'playback.wav'
         blocks.write_clip(row['wav_path'], dest, start, end)
         winsound.PlaySound(str(dest), winsound.SND_FILENAME | winsound.SND_ASYNC)
-        views = [v for v in (self.stage1_view, getattr(self, 'coding_view', None))
-                 if v is not None and getattr(v, 'block_id', None) == row['block_id']]
+        views = [
+            v
+            for v in (self.stage1_view, getattr(self, 'coding_view', None))
+            if v is not None and getattr(v, 'block_id', None) == row['block_id']
+        ]
         self.start_playhead(views, *blocks.audio_span(row['wav_path'], start, end))
 
     def stage1_play_block(self):
@@ -299,11 +390,13 @@ class Stage1UIMixin:
             if not self.stage1_block:
                 raise ValueError('Select a block first.')
             self.stage1_play(self.stage1_block['start_s'], self.stage1_block['end_s'])
+
         self.guard(action)
 
     def stage1_play_segment(self, context=False):
         def action():
             s = self.stage1_selected_segment()
-            pad = self.stage1_settings['context_seconds'] if context else 0.
+            pad = self.stage1_settings['context_seconds'] if context else 0.0
             self.stage1_play(s['start'] - pad, s['end'] + pad)
+
         self.guard(action)

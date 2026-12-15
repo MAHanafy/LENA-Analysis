@@ -1,5 +1,19 @@
 # Change history
 
+## Version 3.2.0
+
+ANVUREL opens on a Start page with three paths (pilot review, Stage 1 coding, supervisor tools), each listing its steps and opening the right tab. **Show tabs for** hides the tabs a role does not use and is saved per user. A menu bar adds File (start page, open run, exit), View (text size, tabs by role) and Help (quick start on F1, keyboard shortcuts, About).
+
+Text is sharp on high-resolution displays: the application declares itself DPI aware and scales its window, column widths and text wrapping to the Windows display scale.
+
+The Stage 1 agreement report opens as tables, one row per dimension and one per coder pair, for all, blind or assisted coding, each shaded and labelled with its Landis and Koch strength band, with a button to open the report folder.
+
+Block statistics plots: CDS share is shown among targets with a known register on a 0 to 100% axis, with the unknown share beside it; rows or lines that a second counting rule would only repeat are drawn once and the title says so; log axes are labelled 1, 2, 5, 10.
+
+Typing a WAV path fills the paired ITS file as Browse does, without replacing an ITS the reviewer chose, and the detected group is shown beside Group.
+
+Unexpected errors are written with their traceback to `logs/anvurel_errors.log` in the data folder, and the message names that file. The code is formatted and linted with ruff, which CI now runs, and setup, CI and the installer build install the exact package versions in `constraints.txt`.
+
 ## Version 3.1.0
 
 Every screen shows labels in the same words: Guided review, the Review samples table, the Compare reviewers table and their lists all read "FAN to child", "Neutral", "Low" where the table showed FAN-CDS, 0 and -1. Files keep the codes. The automatic suggestion is a sentence ("Suggested: FAN to child, based on LENA's turn code on this segment ...") instead of internal codes such as LENA_target and FANtoCHN. Stage 1 boundary and confidentiality buttons read "B0 fine" to "B3 unusable" and "not sensitive".

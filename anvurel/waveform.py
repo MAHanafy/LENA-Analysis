@@ -1,4 +1,5 @@
 """Waveform drawing with a seconds axis, target and context labels, and a playhead."""
+
 import math
 import time
 import tkinter as tk
@@ -16,7 +17,7 @@ PLAYHEAD = '#c0392b'
 def nice_step(span, max_ticks):
     """A 1, 2 or 5 times power-of-ten step giving at most max_ticks ticks over span seconds."""
     if span <= 0 or max_ticks < 1:
-        return 1.
+        return 1.0
     raw = span / max_ticks
     power = 10 ** math.floor(math.log10(raw))
     for factor in (1, 2, 5, 10):
@@ -40,6 +41,7 @@ def label(t, step):
 
 class View:
     """Maps times in [a, b] to x pixels across a canvas width."""
+
     def __init__(self, canvas, a, b):
         self.canvas, self.a, self.b = canvas, a, b
         self.w = max(canvas.winfo_width(), 100)
@@ -70,7 +72,7 @@ def draw_axis(view):
 
 def draw_envelope(view, lo, hi):
     """lo and hi are per-column minima and maxima in -1..1."""
-    c, mid, amp = view.canvas, (view.top + view.wave_h) / 2, (view.wave_h - view.top) * .45
+    c, mid, amp = view.canvas, (view.top + view.wave_h) / 2, (view.wave_h - view.top) * 0.45
     n = len(lo)
     for k in range(n):
         x = k * view.w / max(n, 1)
@@ -83,8 +85,9 @@ def envelope(samples, columns):
     for start in range(0, len(samples), step):
         if len(lo) >= columns:
             break
-        chunk = samples[start:start + step]
-        lo.append(float(chunk.min())); hi.append(float(chunk.max()))
+        chunk = samples[start : start + step]
+        lo.append(float(chunk.min()))
+        hi.append(float(chunk.max()))
     return lo, hi
 
 
@@ -96,7 +99,7 @@ def draw_interval(canvas, samples, rate, a, b, start, end):
     canvas.create_rectangle(0, 0, x0, view.wave_h, fill=CONTEXT, outline='')
     canvas.create_rectangle(x1, 0, view.w, view.wave_h, fill=CONTEXT, outline='')
     canvas.create_rectangle(x0, 0, x1, view.wave_h, fill=TARGET, outline='')
-    lo, hi = envelope(samples[round(a * rate):round(b * rate)], int(view.w))
+    lo, hi = envelope(samples[round(a * rate) : round(b * rate)], int(view.w))
     draw_envelope(view, lo, hi)
     for x in (x0, x1):
         canvas.create_line(x, 0, x, view.wave_h, fill=TARGET_EDGE, width=2)
@@ -116,12 +119,27 @@ def draw_block(canvas, a, b, items, chosen, lo_hi, codable=lambda s: s['target']
     for s in items:
         if codable(s):
             on = s is chosen
-            canvas.create_rectangle(view.x(s['start']), 0, view.x(s['end']), view.wave_h, outline=TARGET_EDGE if on else '',
-                                    width=2, fill='#a9cbe6' if on else TARGET)
-            canvas.create_text(view.x(s['start']) + 3, 2, anchor='nw', text=str(s['target_number']), fill=TARGET_EDGE,
-                               font='AnvBold' if on else 'AnvSmall')
+            canvas.create_rectangle(
+                view.x(s['start']),
+                0,
+                view.x(s['end']),
+                view.wave_h,
+                outline=TARGET_EDGE if on else '',
+                width=2,
+                fill='#a9cbe6' if on else TARGET,
+            )
+            canvas.create_text(
+                view.x(s['start']) + 3,
+                2,
+                anchor='nw',
+                text=str(s['target_number']),
+                fill=TARGET_EDGE,
+                font='AnvBold' if on else 'AnvSmall',
+            )
         else:
-            canvas.create_rectangle(view.x(s['start']), view.wave_h - 5, view.x(s['end']), view.wave_h, fill=OTHER, outline='')
+            canvas.create_rectangle(
+                view.x(s['start']), view.wave_h - 5, view.x(s['end']), view.wave_h, fill=OTHER, outline=''
+            )
     if lo_hi is not None:
         draw_envelope(view, *lo_hi)
     draw_axis(view)
@@ -130,10 +148,11 @@ def draw_block(canvas, a, b, items, chosen, lo_hi, codable=lambda s: s['target']
 
 class Playhead:
     """A moving red line on the canvases that show the audio being played."""
+
     def __init__(self, root):
         self.root, self.job, self.views = root, None, []
 
-    def start(self, views, t0, t1, speed=1., loop=False):
+    def start(self, views, t0, t1, speed=1.0, loop=False):
         self.stop()
         self.views = [v for v in views if v is not None]
         if not self.views or t1 <= t0:
@@ -146,7 +165,9 @@ class Playhead:
         elapsed = (time.monotonic() - self.began) * self.speed
         span = self.t1 - self.t0
         if elapsed > span and not self.loop:
-            self.job = None; self.clear(); return
+            self.job = None
+            self.clear()
+            return
         t = self.t0 + (elapsed % span if self.loop else elapsed)
         for view in self.views:
             c = view.canvas

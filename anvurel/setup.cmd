@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 py -3.12 -m venv .venv
 if errorlevel 1 goto fail
-".venv\Scripts\python.exe" -m pip install -r requirements.txt
+".venv\Scripts\python.exe" -m pip install -r requirements.txt -c constraints.txt
 if errorlevel 1 goto fail
 echo Setup complete. Double click start.cmd to open the application.
 pause

@@ -1,9 +1,10 @@
 """Exercise comparison widgets and audio navigation without changing real reviews."""
+
 import hashlib
 import shutil
 import tkinter as tk
-from tkinter import ttk
 import unittest
+from tkinter import ttk
 from unittest.mock import patch
 
 import core
@@ -64,7 +65,8 @@ class ComparisonUITests(Fixture):
         self.set_rows(self.right, '-1')
         core.approve(self.left, 1, 'rater_a')
         core.approve(self.right, 1, 'rater_b')
-        self.tk = tk.Tk(); self.tk.withdraw()
+        self.tk = tk.Tk()
+        self.tk.withdraw()
         self.application = Harness(self.tk)
         self.application.compare_vars['left'].set(str(self.left))
         self.application.compare_vars['right'].set(str(self.right))
@@ -74,26 +76,34 @@ class ComparisonUITests(Fixture):
         super().tearDown()
 
     def set_rows(self, run, valence):
-        rows = [dict(start=0, end=1, speaker_speech='', valence='', arousal=''),
-                dict(start=1, end=3, speaker_speech='FAN-CDS', valence=valence, arousal='+1'),
-                dict(start=3, end=6, speaker_speech='', valence='', arousal='')]
+        rows = [
+            dict(start=0, end=1, speaker_speech='', valence='', arousal=''),
+            dict(start=1, end=3, speaker_speech='FAN-CDS', valence=valence, arousal='+1'),
+            dict(start=3, end=6, speaker_speech='', valence='', arousal=''),
+        ]
         core.write_grid(run / 'annotations.TextGrid', 6, rows)
         core.save_json(run / 'reviews.json', {})
 
     def fingerprints(self):
-        return {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
-                for run in (self.left, self.right) for path in run.rglob('*') if path.is_file()}
+        return {
+            str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+            for run in (self.left, self.right)
+            for path in run.rglob('*')
+            if path.is_file()
+        }
 
     def test_compare_from_empty_application_and_open_correct_interval(self):
         a = self.application
         before = self.fingerprints()
-        a.compare_reviews(); self.tk.update()
+        a.compare_reviews()
+        self.tk.update()
         self.assertEqual(a.errors, [])
         self.assertIsNone(a.run)
         self.assertEqual(len(a.comparison_tree.get_children()), 1)
         self.assertEqual(a.comparison_metrics.item('valence', 'values')[1], '0.0%')
         self.assertIn('known draft labels', a.comparison_notes.get())
-        item = a.open_comparison_interval(); self.tk.update()
+        item = a.open_comparison_interval()
+        self.tk.update()
         self.assertEqual(a.errors, [])
         self.assertEqual(item['kind'], 'label_disagreement')
         self.assertEqual(a.loads, [str(self.left)])
@@ -113,7 +123,7 @@ class ComparisonUITests(Fixture):
         before = self.fingerprints()
         a.play_comparison_difference()
         self.assertEqual(a.errors, [])
-        self.assertEqual(a.played, [(1., 2.)])
+        self.assertEqual(a.played, [(1.0, 2.0)])
         self.assertEqual(before, self.fingerprints())
 
     def test_dirty_forms_and_active_praat_block_navigation(self):
@@ -154,15 +164,16 @@ class ComparisonUITests(Fixture):
 
     def test_missing_left_candidate_can_still_play_exact_difference(self):
         a = self.application
-        core.write_grid(self.left / 'annotations.TextGrid', 6,
-                        [dict(start=0, end=6, speaker_speech='', valence='', arousal='')])
+        core.write_grid(
+            self.left / 'annotations.TextGrid', 6, [dict(start=0, end=6, speaker_speech='', valence='', arousal='')]
+        )
         core.save_json(self.left / 'reviews.json', {})
         a.compare_reviews()
         item = next(item for item in a.comparison_entries.values() if item['kind'] == 'missing_annotation')
         a.comparison_tree.selection_set(item['id'])
         a.play_comparison_difference()
         self.assertEqual(a.errors, [])
-        self.assertEqual(a.played, [(1., 3.)])
+        self.assertEqual(a.played, [(1.0, 3.0)])
         self.assertEqual(a.tree.get_children(), ())
         self.assertIn('no labeled candidate', a.status.get())
 

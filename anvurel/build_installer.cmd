@@ -5,7 +5,7 @@ cd /d "%~dp0"
 py -3.12 -c "import sys; assert sys.version_info[:2] == (3, 12)"
 if errorlevel 1 goto missing_python
 
-py -3.12 -m pip install -r requirements.txt -r requirements-transcription.txt pyinstaller
+py -3.12 -m pip install -r requirements.txt -r requirements-transcription.txt pyinstaller -c constraints.txt
 if errorlevel 1 goto failed
 
 py -3.12 -m unittest discover -s . -p "test_*.py" -v

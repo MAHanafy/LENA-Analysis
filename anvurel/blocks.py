@@ -8,6 +8,7 @@ uses block_min_targets_fallback instead. Recordings are only read.
 Usage:
     python blocks.py --project D:\\path\\to\\stage1_project [--jobs 4]
 """
+
 import argparse
 import csv
 import json
@@ -31,11 +32,36 @@ INDEX = 'blocks.csv'
 FAMILIES = 'families.csv'
 META = 'index.json'
 EPS = 1e-6
-FIELDS = ['group', 'family', 'split', 'recording_id', 'block_id', 'block_index', 'conversation_type',
-          'start_s', 'end_s', 'duration_s', 'fan_targets', 'man_targets', 'targets', 'threshold', 'threshold_rule',
-          'its_path', 'wav_path']
-FAMILY_FIELDS = ['group', 'family', 'split', 'recordings', 'blocks_at_main_threshold', 'threshold', 'threshold_rule',
-                 'eligible_blocks', 'targets']
+FIELDS = [
+    'group',
+    'family',
+    'split',
+    'recording_id',
+    'block_id',
+    'block_index',
+    'conversation_type',
+    'start_s',
+    'end_s',
+    'duration_s',
+    'fan_targets',
+    'man_targets',
+    'targets',
+    'threshold',
+    'threshold_rule',
+    'its_path',
+    'wav_path',
+]
+FAMILY_FIELDS = [
+    'group',
+    'family',
+    'split',
+    'recordings',
+    'blocks_at_main_threshold',
+    'threshold',
+    'threshold_rule',
+    'eligible_blocks',
+    'targets',
+]
 
 
 def is_target(speaker, start, end, settings):
@@ -74,7 +100,7 @@ def segments(block, low, high):
         if automation.tag(e) != 'Segment' or 'startTime' not in e.attrib or 'endTime' not in e.attrib:
             continue
         a, b = automation.seconds(e.attrib['startTime']), automation.seconds(e.attrib['endTime'])
-        if not (low - .01 <= a < b <= high + .01):
+        if not (low - 0.01 <= a < b <= high + 0.01):
             raise ValueError('ITS segment does not use the expected absolute elapsed timeline.')
         result.append(dict(speaker=e.get('spkr', ''), start=a, end=b))
     return sorted(result, key=lambda s: (s['start'], s['end']))
@@ -85,11 +111,23 @@ def scan_recording(path, settings):
     recording_id, rows = Path(path).stem, []
     for index, block, low, high in _blocks(path):
         start, end = automation.seconds(block.attrib['startTime']), automation.seconds(block.attrib['endTime'])
-        counts = Counter(s['speaker'] for s in segments(block, low, high) if is_target(s['speaker'], s['start'], s['end'], settings))
-        rows.append(dict(recording_id=recording_id, block_id=f"{recording_id}:{block.get('num', '')}", block_index=index,
-                         conversation_type=block.get('type', ''), start_s=round(start, 3), end_s=round(end, 3),
-                         duration_s=round(end - start, 3), fan_targets=counts['FAN'], man_targets=counts['MAN'],
-                         targets=counts['FAN'] + counts['MAN']))
+        counts = Counter(
+            s['speaker'] for s in segments(block, low, high) if is_target(s['speaker'], s['start'], s['end'], settings)
+        )
+        rows.append(
+            dict(
+                recording_id=recording_id,
+                block_id=f"{recording_id}:{block.get('num', '')}",
+                block_index=index,
+                conversation_type=block.get('type', ''),
+                start_s=round(start, 3),
+                end_s=round(end, 3),
+                duration_s=round(end - start, 3),
+                fan_targets=counts['FAN'],
+                man_targets=counts['MAN'],
+                targets=counts['FAN'] + counts['MAN'],
+            )
+        )
     duplicates = [k for k, n in Counter(r['block_id'] for r in rows).items() if n > 1]
     if duplicates:
         raise ValueError(f'Duplicate Conversation num values, e.g. {duplicates[0]}')
@@ -100,7 +138,7 @@ def _scan(item):
     group, family, path, settings = item
     try:
         return (group, family, path), scan_recording(path, settings), None
-    except Exception as error:  # one broken file is reported; the scan continues
+    except Exception as error:  # noqa: BLE001 - one broken file is reported; the scan continues
         return (group, family, path), None, f'{type(error).__name__}: {error}'
 
 
@@ -150,14 +188,18 @@ def build_index(project, jobs=1, progress=None):
             split = 'GS' if family in gs else 'training'
             for row in found:
                 if row['targets'] >= low:
-                    rows.append(dict(row, group=group, family=family, split=split, its_path=str(path), wav_path=str(wav)))
+                    rows.append(
+                        dict(row, group=group, family=family, split=split, its_path=str(path), wav_path=str(wav))
+                    )
     finally:
         if pool:
             pool.shutdown()
     by_family = defaultdict(list)
     for row in rows:
         by_family[row['family']].append(row)
-    main, fallback, below = (settings[k] for k in ('block_min_targets', 'block_min_targets_fallback', 'fallback_if_eligible_below'))
+    main, fallback, below = (
+        settings[k] for k in ('block_min_targets', 'block_min_targets_fallback', 'fallback_if_eligible_below')
+    )
     family_rows, eligible = [], []
     for family, group in sorted(families.items(), key=lambda x: (x[1], x[0])):
         if family not in recordings:
@@ -167,17 +209,36 @@ def build_index(project, jobs=1, progress=None):
         threshold, rule = (main, 'main') if at_main >= below else (fallback, 'fallback')
         chosen = [dict(r, threshold=threshold, threshold_rule=rule) for r in found if r['targets'] >= threshold]
         eligible += chosen
-        family_rows.append(dict(group=group, family=family, split='GS' if family in gs else 'training',
-                                recordings=recordings[family], blocks_at_main_threshold=at_main, threshold=threshold,
-                                threshold_rule=rule, eligible_blocks=len(chosen), targets=sum(r['targets'] for r in chosen)))
+        family_rows.append(
+            dict(
+                group=group,
+                family=family,
+                split='GS' if family in gs else 'training',
+                recordings=recordings[family],
+                blocks_at_main_threshold=at_main,
+                threshold=threshold,
+                threshold_rule=rule,
+                eligible_blocks=len(chosen),
+                targets=sum(r['targets'] for r in chosen),
+            )
+        )
     eligible.sort(key=lambda r: (r['group'], r['family'], r['recording_id'], r['block_index']))
     _write_csv(project / INDEX, eligible, FIELDS)
     _write_csv(project / FAMILIES, family_rows, FAMILY_FIELDS)
-    meta = dict(app_version=automation.VERSION, created_utc=datetime.now(timezone.utc).isoformat(),
-                data_root=str(data), participants=str(Path(settings['participants']).resolve()),
-                recordings=sum(recordings.values()), families=len(family_rows), eligible_blocks=len(eligible),
-                fallback_families=sorted(f['family'] for f in family_rows if f['threshold_rule'] == 'fallback'),
-                index_sha256=core.digest(project / INDEX), notes=notes, errors=errors, **stage1_settings.record(settings))
+    meta = dict(
+        app_version=automation.VERSION,
+        created_utc=datetime.now(timezone.utc).isoformat(),
+        data_root=str(data),
+        participants=str(Path(settings['participants']).resolve()),
+        recordings=sum(recordings.values()),
+        families=len(family_rows),
+        eligible_blocks=len(eligible),
+        fallback_families=sorted(f['family'] for f in family_rows if f['threshold_rule'] == 'fallback'),
+        index_sha256=core.digest(project / INDEX),
+        notes=notes,
+        errors=errors,
+        **stage1_settings.record(settings),
+    )
     core.save_json(project / META, meta)
     return meta
 
@@ -204,7 +265,9 @@ def load_index(project):
     except FileNotFoundError:
         raise ValueError('This project has no block index yet. Choose Scan blocks.') from None
     if meta.get('settings_sha256') != stage1_settings.digest(settings):
-        raise ValueError('The Stage 1 settings changed after the last scan. Choose Scan blocks to update the block list.')
+        raise ValueError(
+            'The Stage 1 settings changed after the last scan. Choose Scan blocks to update the block list.'
+        )
     if core.digest(project / INDEX) != meta.get('index_sha256'):
         raise ValueError(f'{INDEX} changed after the scan. Choose Scan blocks to rebuild it.')
     with (project / INDEX).open(newline='', encoding='utf-8') as f:
@@ -220,7 +283,7 @@ def block_detail(row, settings):
     for index, block, low, high in _blocks(row['its_path']):
         if index == row['block_index']:
             items = segments(block, low, high)
-            if abs(automation.seconds(block.attrib['startTime']) - row['start_s']) > .01:
+            if abs(automation.seconds(block.attrib['startTime']) - row['start_s']) > 0.01:
                 raise ValueError('The ITS file changed since the scan. Choose Scan blocks again.')
             number = 0
             for s in items:
@@ -253,7 +316,7 @@ def recording_targets(its_path, settings, wanted=None):
 def audio_span(wav, start, end):
     """Clamp a span to the recording and return it with the recording duration."""
     duration = core.audio_info(wav)['duration']
-    a, b = max(0., start), min(duration, end)
+    a, b = max(0.0, start), min(duration, end)
     if b <= a:
         raise ValueError('This span lies outside the recording audio.')
     return a, b
@@ -276,7 +339,7 @@ def envelope(wav, start, end, points=1200):
         w.setpos(round(a * rate))
         x = np.frombuffer(w.readframes(round((b - a) * rate)), '<i2').astype(np.float32) / 32768
     if channels > 1:
-        x = x[:len(x) // channels * channels].reshape(-1, channels).mean(axis=1)
+        x = x[: len(x) // channels * channels].reshape(-1, channels).mean(axis=1)
     if not len(x):
         return np.zeros(0), np.zeros(0)
     edges = np.linspace(0, len(x), min(points, len(x)) + 1).astype(int)
@@ -290,10 +353,15 @@ def main(argv=None):
     parser.add_argument('--project', required=True, help='Stage 1 project folder holding stage1_settings.json.')
     parser.add_argument('--jobs', type=int, default=max(1, min(8, (os.cpu_count() or 2) - 1)))
     args = parser.parse_args(argv)
-    meta = build_index(args.project, args.jobs,
-                       lambda i, n, p: print(f'\r{i}/{n} {Path(p).name[:60]:<60}', end='', file=sys.stderr, flush=True))
-    print(f"\n{meta['eligible_blocks']} eligible blocks in {meta['families']} families "
-          f"({len(meta['fallback_families'])} on the fallback threshold). Unreadable files: {len(meta['errors'])}.")
+    meta = build_index(
+        args.project,
+        args.jobs,
+        lambda i, n, p: print(f'\r{i}/{n} {Path(p).name[:60]:<60}', end='', file=sys.stderr, flush=True),
+    )
+    print(
+        f"\n{meta['eligible_blocks']} eligible blocks in {meta['families']} families "
+        f"({len(meta['fallback_families'])} on the fallback threshold). Unreadable files: {len(meta['errors'])}."
+    )
     return 1 if meta['errors'] else 0
 
 

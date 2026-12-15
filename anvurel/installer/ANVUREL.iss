@@ -1,5 +1,5 @@
 #define AppName "ANVUREL Annotation Assistant"
-#define AppVersion "3.1.0"
+#define AppVersion "3.2.0"
 #define AppExe "ANVUREL.exe"
 
 [Setup]
@@ -16,6 +16,10 @@ MinVersion=10.0
 OutputDir=output
 OutputBaseFilename=ANVUREL-Setup-{#AppVersion}
 UninstallDisplayName={#AppName}
+UninstallDisplayIcon={app}\{#AppExe}
+SetupIconFile=..\assets\anvurel.ico
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=ANVUREL
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

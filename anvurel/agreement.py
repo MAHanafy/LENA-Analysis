@@ -9,6 +9,7 @@ pass or fail rule. Every individual vote is kept in the export.
 Usage:
     python agreement.py --project FOLDER [--out FOLDER]
 """
+
 import argparse
 import csv
 import itertools
@@ -25,6 +26,37 @@ import stage1_settings
 
 DIMENSIONS = ('speaker', 'register', 'addressee', 'boundary', 'boundary_3code', 'speaker_register')
 COMPARISONS = (('lena_speaker', 'speaker'), ('predicted_register', 'register'), ('predicted_addressee', 'addressee'))
+
+
+DIMENSION_NAMES = {
+    'speaker': 'Speaker',
+    'register': 'Register (CDS/ADS)',
+    'addressee': 'Addressee',
+    'boundary': 'Boundary (4 codes)',
+    'boundary_3code': 'Boundary (3 codes)',
+    'speaker_register': 'Speaker and register',
+}
+BANDS = (
+    (0.0, 'Poor'),
+    (0.20, 'Slight'),
+    (0.40, 'Fair'),
+    (0.60, 'Moderate'),
+    (0.80, 'Substantial'),
+    (1.0, 'Almost perfect'),
+)
+
+
+def kappa_band(kappa):
+    """Landis and Koch (1977) label for a kappa; a convention for reading, not a pass mark."""
+    if kappa is None or kappa == '':
+        return 'Not enough data'
+    kappa = float(kappa)
+    if kappa < 0:
+        return 'Poor'
+    for upper, name in BANDS[1:]:
+        if kappa <= upper:
+            return name
+    return BANDS[-1][1]
 
 
 def value(record, dimension):
@@ -91,10 +123,15 @@ def report(project, out=None):
     k = settings['coders_per_block']
     metrics = []
     for mode in ('all', 'blind', 'assisted'):
-        items = {u: {c: r for c, r in coders.items() if mode == 'all' or r['mode'] == mode} for u, coders in by_item.items()}
+        items = {
+            u: {c: r for c, r in coders.items() if mode == 'all' or r['mode'] == mode} for u, coders in by_item.items()
+        }
         items = {u: c for u, c in items.items() if len(c) >= 2}
         for dim in DIMENSIONS:
-            labelled = {u: {c: value(r, dim) for c, r in coders.items() if value(r, dim) is not None} for u, coders in items.items()}
+            labelled = {
+                u: {c: value(r, dim) for c, r in coders.items() if value(r, dim) is not None}
+                for u, coders in items.items()
+            }
             labelled = {u: c for u, c in labelled.items() if len(c) >= 2}
             pair_votes = defaultdict(list)
             for coders in labelled.values():
@@ -104,35 +141,87 @@ def report(project, out=None):
             full = [list(c.values()) for c in labelled.values() if len(c) == k]
             cohen = {f'{a}-{b}': cohen_kappa(v) for (a, b), v in sorted(pair_votes.items())}
             defined = [x for x in cohen.values() if x is not None]
-            metrics.append(dict(
-                mode=mode, dimension=dim, items=len(labelled),
-                all_agree=_round(sum(len(set(c.values())) == 1 for c in labelled.values()) / len(labelled)) if labelled else '',
-                pairwise_agreement=_round(sum(a == b for a, b in all_pairs) / len(all_pairs)) if all_pairs else '',
-                fleiss_items=len(full), fleiss_kappa=_round(fleiss_kappa(full)) if full else '',
-                mean_cohen_kappa=_round(sum(defined) / len(defined)) if defined else '',
-                cohen_kappa_by_pair=json.dumps({p: _round(x) for p, x in cohen.items()})))
+            metrics.append(
+                dict(
+                    mode=mode,
+                    dimension=dim,
+                    items=len(labelled),
+                    all_agree=_round(sum(len(set(c.values())) == 1 for c in labelled.values()) / len(labelled))
+                    if labelled
+                    else '',
+                    pairwise_agreement=_round(sum(a == b for a, b in all_pairs) / len(all_pairs)) if all_pairs else '',
+                    fleiss_items=len(full),
+                    fleiss_kappa=_round(fleiss_kappa(full)) if full else '',
+                    mean_cohen_kappa=_round(sum(defined) / len(defined)) if defined else '',
+                    cohen_kappa_by_pair=json.dumps({p: _round(x) for p, x in cohen.items()}),
+                )
+            )
     write(out / 'agreement.csv', metrics)
     consensus, votes = [], []
-    held = {r['block_id'] for coders in by_item.values() for r in coders.values() if r['confidentiality'] == 'sensitive'}
-    for utterance, coders in sorted(by_item.items()):
+    held = {
+        r['block_id'] for coders in by_item.values() for r in coders.values() if r['confidentiality'] == 'sensitive'
+    }
+    for _utterance, coders in sorted(by_item.items()):
         first = next(iter(coders.values()))
-        row = {k2: first[k2] for k2 in ('group', 'family', 'split', 'recording_id', 'block_id', 'target_number', 'utterance_id',
-                                       'start_s', 'end_s', 'duration_s', 'lena_speaker', 'predicted_register', 'predicted_addressee')}
+        row = {
+            k2: first[k2]
+            for k2 in (
+                'group',
+                'family',
+                'split',
+                'recording_id',
+                'block_id',
+                'target_number',
+                'utterance_id',
+                'start_s',
+                'end_s',
+                'duration_s',
+                'lena_speaker',
+                'predicted_register',
+                'predicted_addressee',
+            )
+        }
         row['coders'] = ' '.join(sorted(coders))
         row['modes'] = ' '.join(sorted({r['mode'] for r in coders.values()}))
         for dim in DIMENSIONS:
             row[f'majority_{dim}'] = majority([value(r, dim) for r in coders.values()]) or ''
         confidentiality = [r['confidentiality'] for r in coders.values()]
-        row['confidentiality_flag'] = 'sensitive' if 'sensitive' in confidentiality else 'uncertain' if 'uncertain' in confidentiality else ''
+        row['confidentiality_flag'] = (
+            'sensitive' if 'sensitive' in confidentiality else 'uncertain' if 'uncertain' in confidentiality else ''
+        )
         row['held_for_review'] = row['confidentiality_flag'] != '' or row['block_id'] in held
-        row['gs_included'] = (row['split'] == 'GS' and len(coders) >= 2 and row['majority_speaker'] != '' and
-                              row['majority_register'] != '' and row['majority_speaker_register'] != '' and not row['held_for_review'])
+        row['gs_included'] = (
+            row['split'] == 'GS'
+            and len(coders) >= 2
+            and row['majority_speaker'] != ''
+            and row['majority_register'] != ''
+            and row['majority_speaker_register'] != ''
+            and not row['held_for_review']
+        )
         consensus.append(row)
-        for coder, r in sorted(coders.items()):
-            votes.append({k2: r[k2] for k2 in ('utterance_id', 'coder', 'mode', 'speaker', 'speaker_junk_reason', 'register',
-                                              'register_junk_reason', 'addressee', 'boundary', 'boundary_3code', 'confidentiality',
-                                              'seconds_spent', 'record_id', 'utc')}
-                         | dict(boundary_reasons=' '.join(r['boundary_reasons'])))
+        for _coder, r in sorted(coders.items()):
+            votes.append(
+                {
+                    k2: r[k2]
+                    for k2 in (
+                        'utterance_id',
+                        'coder',
+                        'mode',
+                        'speaker',
+                        'speaker_junk_reason',
+                        'register',
+                        'register_junk_reason',
+                        'addressee',
+                        'boundary',
+                        'boundary_3code',
+                        'confidentiality',
+                        'seconds_spent',
+                        'record_id',
+                        'utc',
+                    )
+                }
+                | dict(boundary_reasons=' '.join(r['boundary_reasons']))
+            )
     write(out / 'majority.csv', consensus)
     write(out / 'votes.csv', votes)
     confusion = []
@@ -144,23 +233,32 @@ def report(project, out=None):
                     continue
                 if row[f'majority_{dim}']:
                     table[row[source], row[f'majority_{dim}']] += 1
-            confusion += [dict(mode=mode, comparison=f'{source} vs majority {dim}', predicted=a, human=b, count=n)
-                          for (a, b), n in sorted(table.items())]
+            confusion += [
+                dict(mode=mode, comparison=f'{source} vs majority {dim}', predicted=a, human=b, count=n)
+                for (a, b), n in sorted(table.items())
+            ]
     write(out / 'confusion.csv', confusion)
-    summary = dict(app_version=automation.VERSION, created_utc=datetime.now(timezone.utc).isoformat(),
-                   utterances=len(consensus), votes=len(votes),
-                   gs_included=sum(r['gs_included'] for r in consensus),
-                   gs_excluded_no_majority=sum(r['split'] == 'GS' and not r['gs_included'] and not r['held_for_review'] for r in consensus),
-                   held_for_review=sum(r['held_for_review'] for r in consensus),
-                   kappa_target_speaker_register=settings['kappa_target_speaker_register'],
-                   **stage1_settings.record(settings))
+    summary = dict(
+        app_version=automation.VERSION,
+        created_utc=datetime.now(timezone.utc).isoformat(),
+        utterances=len(consensus),
+        votes=len(votes),
+        gs_included=sum(r['gs_included'] for r in consensus),
+        gs_excluded_no_majority=sum(
+            r['split'] == 'GS' and not r['gs_included'] and not r['held_for_review'] for r in consensus
+        ),
+        held_for_review=sum(r['held_for_review'] for r in consensus),
+        kappa_target_speaker_register=settings['kappa_target_speaker_register'],
+        **stage1_settings.record(settings),
+    )
     core.save_json(out / 'report.json', summary)
     return out, summary, metrics
 
 
 def write(path, rows):
     if not rows:
-        path.write_text('', encoding='utf-8'); return
+        path.write_text('', encoding='utf-8')
+        return
     with path.open('w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -173,7 +271,9 @@ def main(argv=None):
     parser.add_argument('--out')
     args = parser.parse_args(argv)
     out, summary, _ = report(args.project, args.out)
-    print(f"{summary['utterances']} utterances, {summary['votes']} votes, {summary['gs_included']} in the GS. Report: {out}")
+    print(
+        f"{summary['utterances']} utterances, {summary['votes']} votes, {summary['gs_included']} in the GS. Report: {out}"
+    )
     return 0
 
 

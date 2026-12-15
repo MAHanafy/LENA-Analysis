@@ -1,0 +1,104 @@
+"""Start page, role-based tabs, menus and help windows."""
+
+import json
+import tkinter as tk
+from unittest.mock import patch
+
+import app
+import home_ui
+from test_automation import Fixture
+
+
+class HomeTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.sound_patch = patch('winsound.PlaySound')
+        self.sound_patch.start()
+        self.window = tk.Tk()
+        self.window.withdraw()
+        self.application = app.Application(self.window)
+        self.window.update()
+
+    def tearDown(self):
+        try:
+            self.application.dirty = False
+            self.application.close()
+        finally:
+            try:
+                self.window.destroy()
+            except tk.TclError:
+                pass
+            self.sound_patch.stop()
+            super().tearDown()
+
+    def shown(self):
+        return [
+            self.application.tabs.tab(tab, 'text')
+            for tab in self.application.tabs.tabs()
+            if self.application.tabs.tab(tab, 'state') != 'hidden'
+        ]
+
+    def test_opens_on_start_page_with_three_paths(self):
+        a = self.application
+        self.assertEqual(a.tabs.select(), str(a.home_tab))
+        self.assertEqual(self.shown()[0], 'Start')
+        self.assertIn('Prepare a recording', a.home_buttons)
+        self.assertIn('Start coding', a.home_buttons)
+        a.home_buttons['Start coding'].invoke()
+        self.assertEqual(a.tabs.select(), str(a.coding_tab))
+
+    def test_role_hides_tabs_saves_and_opening_a_hidden_tab_restores_all(self):
+        a = self.application
+        a.role.set('coder')
+        self.assertEqual(self.shown(), ['Start', 'Stage 1 coding'])
+        saved = json.loads(app.settings_path().read_text(encoding='utf-8'))
+        self.assertEqual(saved['role'], 'coder')
+        self.assertEqual(app.load_settings()['role'], 'coder')
+        a.open_tab(a.compare_tab)
+        self.assertEqual(a.role.get(), 'all')
+        self.assertEqual(len(self.shown()), 9)
+        self.assertEqual(a.tabs.select(), str(a.compare_tab))
+
+    def test_saved_role_applies_on_start(self):
+        self.application.role.set('pilot')
+        self.application.close()
+        self.window = tk.Tk()
+        self.window.withdraw()
+        self.application = app.Application(self.window)
+        self.assertEqual(self.shown(), ['Start', 'Prepare recording', 'Guided review', 'Review samples', 'Transcript'])
+
+    def test_help_windows_open(self):
+        a = self.application
+        for show in (a.show_quick_start, a.show_shortcuts, a.show_about):
+            window = show()
+            box = [w for w in window.winfo_children()[0].winfo_children() if isinstance(w, tk.Text)][0]
+            text = box.get('1.0', 'end')
+            self.assertTrue(text.strip())
+            window.destroy()
+        self.assertIsNotNone(home_ui.quick_start_path())
+        labels = [a.menu.entrycget(i, 'label') for i in range(a.menu.index('end') + 1)]
+        self.assertEqual(labels, ['File', 'View', 'Help'])
+
+    def test_typed_wav_path_fills_its_and_shows_group(self):
+        a = self.application
+        folder = self.root / 'data' / 'NH' / 'F01'
+        folder.mkdir(parents=True)
+        wav, its = folder / 'r1.wav', folder / 'r1.its'
+        wav.write_bytes(b'')
+        its.write_text('<ITS/>', encoding='utf-8')
+        a.vars['source'].set(str(wav))
+        self.assertEqual(a.vars['its'].get(), str(its))
+        self.assertIn('Detected: NH', a.group_hint.get())
+        other = self.root / 'mine.its'
+        other.write_text('<ITS/>', encoding='utf-8')
+        a.vars['its'].set(str(other))
+        a.vars['source'].set(str(folder / 'r2.wav'))
+        self.assertEqual(a.vars['its'].get(), str(other), 'a chosen ITS is kept')
+        a.vars['group'].set('HA')
+        self.assertEqual(a.group_hint.get(), '')
+
+
+class RoleTests(Fixture):
+    def test_visible_tabs_keep_notebook_order(self):
+        self.assertEqual(home_ui.visible_tabs('coder'), ['coding_tab'])
+        self.assertEqual(home_ui.visible_tabs('unknown'), list(home_ui.TAB_ORDER))

@@ -4,9 +4,13 @@ Files keep the codes (FAN-CDS, +1, B2 ...). Every screen shows the same words fo
 """
 
 SPEAKER = {
-    'FAN-CDS': 'FAN to child', 'FAN-ADS': 'FAN to adult',
-    'MAN-CDS': 'MAN to child', 'MAN-ADS': 'MAN to adult',
-    'FAN-?': 'FAN, listener unknown', 'MAN-?': 'MAN, listener unknown', '?': 'Unknown',
+    'FAN-CDS': 'FAN to child',
+    'FAN-ADS': 'FAN to adult',
+    'MAN-CDS': 'MAN to child',
+    'MAN-ADS': 'MAN to adult',
+    'FAN-?': 'FAN, listener unknown',
+    'MAN-?': 'MAN, listener unknown',
+    '?': 'Unknown',
 }
 VALENCE = {'+1': 'Positive', '0': 'Neutral', '-1': 'Negative', '?': 'Unknown'}
 AROUSAL = {'+1': 'High', '-1': 'Low', '?': 'Unknown'}

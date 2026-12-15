@@ -1,17 +1,26 @@
 ANVUREL QUICK START
 
-1. Open ANVUREL from the Start menu or desktop shortcut.
-2. In Prepare recording, browse to a PCM WAV file. If the matching LENA ITS
-   file is in the same folder and has the same name, ANVUREL fills it in.
+1. Open ANVUREL from the Start menu or desktop shortcut. It opens on the
+   Start page: choose Pilot review, Stage 1 coding, or Supervisor tools.
+2. In Prepare recording, browse to or type the path of a PCM WAV file. If the
+   matching LENA ITS file is in the same folder and has the same name, ANVUREL
+   fills it in. The detected group (NH, HA or Reference) is shown beside Group.
 3. Check the group and excerpt length, then choose Prepare draft.
-4. Open Review samples, listen to the intervals, correct the labels, and save.
-   Emotion labels remain the reviewer's decision.
-5. Enter your reviewer ID before approval. ANVUREL clears it when you open a
-   different run or restart the app.
-6. Approve reviewed samples and use Export approved samples when finished.
+4. Guided review opens. Listen to each candidate, choose the speaker and
+   listener, valence and arousal. Emotion labels remain the reviewer's decision.
+5. Enter your reviewer ID, then choose Approve and next. Missing items are
+   outlined in red. ANVUREL clears the reviewer ID when you open a different run
+   or restart the app.
+6. Use Export approved when finished.
 7. The Transcript tab can import timed text or create a local draft. Creating a
    draft downloads a speech model only after you select Allow model download.
    Check the words and timing by listening before using the transcript.
+
+Stage 1 coders: choose Start coding, pick your coder ID, play the whole block,
+then label each numbered target and choose Submit and next target.
+
+Help menu: this quick start (F1), keyboard shortcuts, and About. View menu or
+Ctrl+plus, Ctrl+minus, Ctrl+0: text size.
 
 The default work folder is:
 %LOCALAPPDATA%\ANVUREL\automation_runs

@@ -3,6 +3,7 @@
 Transcript text never changes speaker, emotion, or approval records. Generation
 uses a local speech model. Downloading a model requires an explicit opt in.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -11,12 +12,12 @@ import html
 import json
 import math
 import os
-from pathlib import Path
 import re
 import shutil
 import uuid
-from datetime import datetime, timezone
 import wave
+from datetime import datetime, timezone
+from pathlib import Path
 
 VERSION = 1
 SUPPORTED_MODELS = ('tiny', 'base', 'small')
@@ -74,12 +75,12 @@ def _text(value, name):
     return value.strip()
 
 
-def _segments(raw, duration, offset=0., timeline='excerpt'):
+def _segments(raw, duration, offset=0.0, timeline='excerpt'):
     if timeline not in ('excerpt', 'original'):
         raise ValueError('Transcript timeline must be excerpt or original.')
     if not isinstance(raw, list):
         raise ValueError('Transcript segments must be a list.')
-    shift = offset if timeline == 'original' else 0.
+    shift = offset if timeline == 'original' else 0.0
     result = []
     for index, item in enumerate(raw, 1):
         if not isinstance(item, dict):
@@ -112,8 +113,7 @@ def _segments(raw, duration, offset=0., timeline='excerpt'):
                     raise ValueError('Word probability must be between zero and one.')
             if b - shift < 0 or a - shift > duration:
                 continue
-            converted = {'start': max(0., a - shift),
-                         'end': min(duration, b - shift), 'word': value}
+            converted = {'start': max(0.0, a - shift), 'end': min(duration, b - shift), 'word': value}
             if converted['start'] <= converted['end']:
                 if probability is not None:
                     converted['probability'] = probability
@@ -121,7 +121,7 @@ def _segments(raw, duration, offset=0., timeline='excerpt'):
         a, b = start - shift, end - shift
         if b <= 0 or a >= duration:
             continue
-        segment = {'start': max(0., a), 'end': min(duration, b), 'text': text}
+        segment = {'start': max(0.0, a), 'end': min(duration, b), 'text': text}
         if item.get('clipped') is True or a < 0 or b > duration:
             segment['clipped'] = True
         if words is not None:
@@ -131,13 +131,18 @@ def _segments(raw, duration, offset=0., timeline='excerpt'):
 
 
 def _document(identity, segments, origin):
-    return {'version': VERSION, 'draft': True, **identity, 'timeline': 'excerpt',
-            'origin': origin, 'segments': segments}
+    return {
+        'version': VERSION,
+        'draft': True,
+        **identity,
+        'timeline': 'excerpt',
+        'origin': origin,
+        'segments': segments,
+    }
 
 
 def _validate(document, identity):
-    if (not isinstance(document, dict) or type(document.get('version')) is not int
-            or document.get('version') != VERSION):
+    if not isinstance(document, dict) or type(document.get('version')) is not int or document.get('version') != VERSION:
         raise ValueError('Unsupported transcript file version.')
     if document.get('draft') is not True or document.get('timeline') != 'excerpt':
         raise ValueError('Transcript must be a draft on the excerpt timeline.')
@@ -167,9 +172,11 @@ def _write_lock(run):
         try:
             if os.name == 'nt':
                 import msvcrt
+
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
             else:
                 import fcntl
+
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             locked = True
         except OSError as error:
@@ -180,9 +187,11 @@ def _write_lock(run):
             handle.seek(0)
             if os.name == 'nt':
                 import msvcrt
+
                 msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
             else:
                 import fcntl
+
                 fcntl.flock(handle, fcntl.LOCK_UN)
         handle.close()
 
@@ -251,7 +260,7 @@ def _subtitles(text, webvtt=False):
         end_parts = end.strip().split()
         if not end_parts:
             raise ValueError('Subtitle cue has no end time.')
-        value = ' '.join(lines[position + 1:])
+        value = ' '.join(lines[position + 1 :])
         value = html.unescape(re.sub(r'<[^>]*>', '', value)).strip()
         result.append({'start': _timestamp(start), 'end': _timestamp(end_parts[0]), 'text': value})
     return result
@@ -287,9 +296,14 @@ def import_transcript(run, path, timeline='excerpt'):
     converted = _segments(segments, identity['duration'], identity['source_offset'], timeline)
     if segments and not converted:
         raise ValueError('No transcript segments overlap this excerpt. Check the selected timeline.')
-    origin = {'kind': 'import', 'format': kind[1:], 'filename': path.name,
-              'input_sha256': _digest(path), 'input_timeline': timeline,
-              'created_utc': datetime.now(timezone.utc).isoformat()}
+    origin = {
+        'kind': 'import',
+        'format': kind[1:],
+        'filename': path.name,
+        'input_sha256': _digest(path),
+        'input_timeline': timeline,
+        'created_utc': datetime.now(timezone.utc).isoformat(),
+    }
     if language is not None:
         origin['language'] = _text(language, 'Language')
     return _save(run, _document(identity, converted, origin), previous)
@@ -302,8 +316,7 @@ def for_interval(document, start, end):
         raise ValueError('Select a valid audio interval.')
     if document is None:
         return []
-    return [segment for segment in document['segments']
-            if segment['start'] < end and segment['end'] > start]
+    return [segment for segment in document['segments'] if segment['start'] < end and segment['end'] > start]
 
 
 def _check_cancel(cancelled):
@@ -313,7 +326,7 @@ def _check_cancel(cancelled):
 
 def _notify(progress, fraction, message):
     if progress:
-        progress(max(0., min(1., float(fraction))), message)
+        progress(max(0.0, min(1.0, float(fraction))), message)
 
 
 def _load_model(model, model_directory, allow_download):
@@ -322,31 +335,42 @@ def _load_model(model, model_directory, allow_download):
         from faster_whisper import WhisperModel
         from faster_whisper.utils import download_model
     except ImportError as error:
-        raise RuntimeError('The optional speech component is not installed. Run setup_transcription.cmd first.') from error
+        raise RuntimeError(
+            'The optional speech component is not installed. Run setup_transcription.cmd first.'
+        ) from error
     local = Path(model).expanduser()
     if local.is_dir():
         location = local.resolve()
     else:
         if model not in SUPPORTED_MODELS:
             raise ValueError('Choose tiny, base, small, or an existing local model folder.')
-        location = Path(download_model(model, cache_dir=str(model_directory) if model_directory else None,
-            local_files_only=not allow_download, use_auth_token=False))
+        location = Path(
+            download_model(
+                model,
+                cache_dir=str(model_directory) if model_directory else None,
+                local_files_only=not allow_download,
+                use_auth_token=False,
+            )
+        )
     # Without this check, the library can download a missing tokenizer even when
     # a model directory or a cached model has been supplied.
     required = ('model.bin', 'config.json', 'tokenizer.json')
     if not all((location / name).is_file() for name in required):
         raise ValueError('The local model is incomplete. Model, configuration, and tokenizer files are required.')
-    instance = WhisperModel(str(location), device='cpu', compute_type='int8', cpu_threads=4,
-                           local_files_only=True, use_auth_token=False)
+    instance = WhisperModel(
+        str(location), device='cpu', compute_type='int8', cpu_threads=4, local_files_only=True, use_auth_token=False
+    )
     revision = location.name if re.fullmatch('[0-9a-f]{40}', location.name) else None
     return instance, revision
 
 
 def _speech_audio(run):
     """Supply 16 kHz mono PCM directly, avoiding optional file decoder APIs."""
-    import core
     import numpy as np
     import parselmouth
+
+    import core
+
     rate, samples = core.mono_audio(Path(run) / 'excerpt.wav')
     if rate != 16000:
         sound = parselmouth.Sound(samples, sampling_frequency=rate)
@@ -354,8 +378,9 @@ def _speech_audio(run):
     return np.ascontiguousarray(samples, dtype=np.float32)
 
 
-def generate(run, model='tiny', model_directory=None, allow_download=False,
-             language=None, progress=None, cancelled=None):
+def generate(
+    run, model='tiny', model_directory=None, allow_download=False, language=None, progress=None, cancelled=None
+):
     """Generate a local transcript draft, replacing nothing until completion.
 
     Cancellation is checked between model loading and decoded segments. A model
@@ -368,39 +393,55 @@ def generate(run, model='tiny', model_directory=None, allow_download=False,
     if language is not None:
         language = _text(language, 'Language') or None
     _check_cancel(cancelled)
-    _notify(progress, 0., 'Loading the speech model')
+    _notify(progress, 0.0, 'Loading the speech model')
     instance, revision = _load_model(model, model_directory, allow_download)
     _check_cancel(cancelled)
-    _notify(progress, .02, 'Transcribing the excerpt locally')
+    _notify(progress, 0.02, 'Transcribing the excerpt locally')
     audio = _speech_audio(run)
     _check_cancel(cancelled)
-    iterator, info = instance.transcribe(audio, language=language,
-        beam_size=5, word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
+    iterator, info = instance.transcribe(
+        audio, language=language, beam_size=5, word_timestamps=True, vad_filter=True, condition_on_previous_text=False
+    )
     segments = []
     for segment in iterator:
         _check_cancel(cancelled)
         item = {'start': float(segment.start), 'end': float(segment.end), 'text': segment.text}
         if segment.words is not None:
-            item['words'] = [{'start': float(word.start), 'end': float(word.end),
-                              'word': word.word, 'probability': float(word.probability)}
-                             for word in segment.words]
+            item['words'] = [
+                {
+                    'start': float(word.start),
+                    'end': float(word.end),
+                    'word': word.word,
+                    'probability': float(word.probability),
+                }
+                for word in segment.words
+            ]
         segments.append(item)
-        _notify(progress, .02 + .96 * min(1., float(segment.end) / identity['duration']),
-                f'Transcribed through {min(float(segment.end), identity["duration"]):.1f} seconds')
+        _notify(
+            progress,
+            0.02 + 0.96 * min(1.0, float(segment.end) / identity['duration']),
+            f'Transcribed through {min(float(segment.end), identity["duration"]):.1f} seconds',
+        )
     _check_cancel(cancelled)
     # The decoder reports times on a 20 ms grid. Its last endpoint can fall
     # slightly past the exact sample duration; clip only that rounding margin.
     for segment in segments:
-        if identity['duration'] < segment['end'] <= identity['duration'] + .03:
+        if identity['duration'] < segment['end'] <= identity['duration'] + 0.03:
             segment['end'] = identity['duration']
         for word in segment.get('words', []):
-            if segment['end'] < word['end'] <= segment['end'] + .03:
+            if segment['end'] < word['end'] <= segment['end'] + 0.03:
                 word['end'] = segment['end']
     converted = _segments(segments, identity['duration'])
-    origin = {'kind': 'generated', 'engine': 'faster-whisper',
-              'model': Path(model).name, 'device': 'cpu', 'compute_type': 'int8',
-              'language': str(info.language), 'input_timeline': 'excerpt',
-              'created_utc': datetime.now(timezone.utc).isoformat()}
+    origin = {
+        'kind': 'generated',
+        'engine': 'faster-whisper',
+        'model': Path(model).name,
+        'device': 'cpu',
+        'compute_type': 'int8',
+        'language': str(info.language),
+        'input_timeline': 'excerpt',
+        'created_utc': datetime.now(timezone.utc).isoformat(),
+    }
     if revision:
         origin['model_revision'] = revision
     probability = getattr(info, 'language_probability', None)
@@ -410,5 +451,5 @@ def generate(run, model='tiny', model_directory=None, allow_download=False,
             raise ValueError('Language probability must be between zero and one.')
     _check_cancel(cancelled)
     saved = _save(run, _document(identity, converted, origin), previous)
-    _notify(progress, 1., 'Transcript draft saved')
+    _notify(progress, 1.0, 'Transcript draft saved')
     return saved

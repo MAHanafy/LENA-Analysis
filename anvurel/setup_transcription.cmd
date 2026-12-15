@@ -5,7 +5,7 @@ if not exist ".venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-".venv\Scripts\python.exe" -m pip install -r requirements-transcription.txt
+".venv\Scripts\python.exe" -m pip install -r requirements-transcription.txt -c constraints.txt
 if errorlevel 1 (
   echo Speech component setup failed. Check the internet connection and try again.
   pause
