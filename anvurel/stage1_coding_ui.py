@@ -1,4 +1,4 @@
-"""Stage 1 coding tab: roster coder ID, block-first listening, blind or assisted form, review queues."""
+"""Stage 1 coding tab: roster coder ID, block-first listening, blind or assisted form; supervisor queues and reports."""
 
 import json
 import os
@@ -22,7 +22,7 @@ class Stage1CodingMixin:
         self.coding_show = tk.StringVar(value=SHOW[0])
         self.coding_family = tk.StringVar(value='All')
         self.coding_status = tk.StringVar(
-            value='Open a Stage 1 project on the Stage 1 blocks tab, then choose your coder ID.'
+            value='Choose Open project and the Stage 1 project folder, then choose your coder ID.'
         )
         self.coding_info = tk.StringVar(value='')
         self.coding_vars = {key: tk.StringVar(value='') for key in labels.FIELDS if key != 'boundary_reasons'}
@@ -41,6 +41,7 @@ class Stage1CodingMixin:
         page = self.coding_tab
         top = ttk.Frame(page)
         top.pack(fill='x')
+        ttk.Button(top, text='Open project', command=self.stage1_open).pack(side='left', padx=(0, 12))
         ttk.Label(top, text='Coder ID').pack(side='left', padx=(0, 4))
         self.coding_coder_box = ttk.Combobox(top, textvariable=self.coding_coder, values=(), state='readonly', width=8)
         self.coding_coder_box.pack(side='left', padx=(0, 12))
@@ -55,12 +56,6 @@ class Stage1CodingMixin:
         )
         self.coding_family_box.pack(side='left', padx=(0, 12))
         self.coding_family_box.bind('<<ComboboxSelected>>', lambda e: self.coding_refresh())
-        for text, command in (
-            ('Review queues', self.coding_queues),
-            ('Create assignment', self.coding_create_assignment),
-            ('Agreement report', self.coding_agreement),
-        ):
-            ttk.Button(top, text=text, command=command).pack(side='left', padx=(0, 6))
         ttk.Label(top, textvariable=self.coding_status, wraplength=theme.px(700)).pack(side='left')
         lists = ttk.Frame(page)
         lists.pack(fill='both', expand=True, pady=4)
@@ -161,7 +156,10 @@ class Stage1CodingMixin:
 
     def coding_ready(self):
         if self.stage1_project is None or self.stage1_meta is None:
-            raise ValueError('Open a Stage 1 project with a block index on the Stage 1 blocks tab first.')
+            raise ValueError(
+                'Open a Stage 1 project first with Open project. A project without a block list needs its blocks '
+                'scanned on the Supervisor tab.'
+            )
         if not self.coding_coder.get():
             raise ValueError('Choose your coder ID first.')
 

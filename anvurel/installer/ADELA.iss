@@ -1,5 +1,5 @@
 #define AppName "ADELA"
-#define AppVersion "3.3.0"
+#define AppVersion "3.4.0"
 #define AppExe "ADELA.exe"
 
 [Setup]
@@ -34,12 +34,12 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Type: files; Name: "{app}\ANVUREL.exe"
 Type: files; Name: "{autoprograms}\ANVUREL.lnk"
 Type: files; Name: "{autodesktop}\ANVUREL.lnk"
+; Version 3.4.0 moved the quick start, README and pictures into the user guide on the Help menu.
+Type: files; Name: "{app}\QUICK_START.txt"
+Type: filesandordirs; Name: "{app}\docs"
 
 [Files]
 Source: "..\dist\ADELA\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "QUICK_START.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\README.md"; DestDir: "{app}\docs"; Flags: ignoreversion
-Source: "..\docs\images\*"; DestDir: "{app}\docs\images"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\ADELA"; Filename: "{app}\{#AppExe}"

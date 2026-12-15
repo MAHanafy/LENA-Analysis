@@ -38,6 +38,9 @@ class TranscriptHarness(TranscriptUIMixin):
         self.make_transcripts()
         self.render()
 
+    def show_page(self, page):
+        self.tabs.select(page)
+
     def table(self, page, columns, titles, widths):
         tree = ttk.Treeview(page, columns=columns, show='headings')
         for column, title, width in zip(columns, titles, widths):

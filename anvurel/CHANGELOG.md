@@ -1,5 +1,17 @@
 # Change history
 
+## Version 3.4.0
+
+Fewer tabs. The nine tabs are now five: **Start**, **Prepare** (One recording, Whole folder), **Review** (Guided review, Table and Praat, Transcript), **Stage 1 coding** and **Supervisor** (Stage 1 project, Compare reviewers). A tab's pages show as a second row of tabs. **Create assignment**, **Review queues** and **Agreement report** moved from the coding tab to **Supervisor > Stage 1 project**, so the coding tab holds only what a coder uses. With **Show tabs for**, a pilot reviewer sees Prepare and Review, and a coder sees Stage 1 coding. A saved choice carries over.
+
+Help and a user guide. The user guide, in `docs/guide`, explains every screen step by step, with a glossary, keyboard shortcuts, troubleshooting for common messages, and a page on privacy and file locations. It is installed with ADELA and opens in the web browser without an internet connection, with a search box (press /). F1, or **Help for this screen** at the top right, opens the guide at the page for the current screen. Resting the pointer on any button or check box explains it. The quick start text file is replaced by the guide.
+
+Practice material: **Try a practice recording** on the Start page opens a one-minute recording of generated tones in Guided review, and **Practice coding with sample blocks** opens a small Stage 1 project of generated tones with coder C01 chosen. Practice files are kept apart from study work.
+
+**Help > Report a problem** shows a summary of the version, computer, settings and most recent errors, with the user's folder names hidden, to copy and send to the maintainer.
+
+Coders can open a Stage 1 project from their own tab with **Open project**, or **File > Open Stage 1 project**, so a coder who sees only the Stage 1 coding tab no longer needs the supervisor's tab. The About window says "formerly ANVUREL".
+
 ## Version 3.3.0
 
 The application is renamed ADELA (Adult-Directed and child-directed Emotion Labeling Assistant), formerly ANVUREL. The window, menus, help, program file, installer and Start menu shortcut use the new name. The installer updates an existing ANVUREL installation in place and removes its old program file and shortcuts. Saved settings, runs, logs and the speech model stay in `%LOCALAPPDATA%\ANVUREL`, so nothing needs to be moved. The source folder and branch keep the name `anvurel`.

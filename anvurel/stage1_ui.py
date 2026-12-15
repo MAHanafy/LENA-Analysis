@@ -64,6 +64,15 @@ class Stage1UIMixin:
             ttk.Label(rule, text=label).pack(side='left', padx=(0, 4))
             ttk.Entry(rule, textvariable=v[key], width=5).pack(side='left', padx=(0, 12))
         ttk.Button(rule, text='Save settings and scan blocks', command=self.stage1_scan).pack(side='left')
+        coding = ttk.Frame(page)
+        coding.pack(fill='x', pady=4)
+        ttk.Label(coding, text='Coding', style='Strong.TLabel').pack(side='left', padx=(0, 8))
+        for text, command in (
+            ('Create assignment', self.coding_create_assignment),
+            ('Review queues', self.coding_queues),
+            ('Agreement report', self.coding_agreement),
+        ):
+            ttk.Button(coding, text=text, command=command).pack(side='left', padx=(0, 6))
         filters = ttk.Frame(page)
         filters.pack(fill='x', pady=4)
         for key, label in (('stage1_group', 'Group'), ('stage1_split', 'Split')):

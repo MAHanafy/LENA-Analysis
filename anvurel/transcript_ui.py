@@ -329,6 +329,6 @@ class TranscriptUIMixin:
             self.tree.selection_set(str(index))
             self.tree.see(str(index))
             self.select()
-            self.tabs.select(self.guided_tab if hasattr(self, 'guided_tab') else self.review_tab)
+            self.show_page(self.guided_tab if hasattr(self, 'guided_tab') else self.review_tab)
 
         self.guard(action)

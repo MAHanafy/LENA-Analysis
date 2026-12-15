@@ -18,7 +18,14 @@ VERSION_INFO = VSVersionInfo(
               StringStruct('OriginalFilename', 'ADELA.exe'),
               StringStruct('InternalName', 'ADELA')])]),
           VarFileInfo([VarStruct('Translation', [1033, 1200])])])
-datas, binaries, hiddenimports = [(str(ROOT / 'assets' / 'anvurel.ico'), 'assets')], [], []
+# The user guide is rendered from these files when the Help menu opens it.
+datas = [
+    (str(ROOT / 'assets' / 'anvurel.ico'), 'assets'),
+    (str(ROOT / 'docs' / 'guide'), 'docs/guide'),
+    (str(ROOT / 'docs' / 'images'), 'docs/images'),
+    (str(ROOT / 'CHANGELOG.md'), '.'),
+]
+binaries, hiddenimports = [], []
 for package in ('parselmouth', 'faster_whisper', 'ctranslate2', 'av'):
     package_datas, package_binaries, package_hidden = collect_all(package)
     datas += package_datas

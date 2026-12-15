@@ -96,7 +96,7 @@ class GuidedLayoutTests(Fixture):
         for width, height in ((1000, 700), (1280, 800)):
             with self.subTest(size=(width, height)):
                 self.root_window.geometry(f'{width}x{height}+20+20')
-                a.tabs.select(a.guided_tab)
+                a.show_page(a.guided_tab)
                 self.root_window.deiconify()
                 self.root_window.update()
                 found = {}

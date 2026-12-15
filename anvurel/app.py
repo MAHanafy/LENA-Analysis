@@ -23,6 +23,7 @@ import ui_text
 import waveform
 from comparison_ui import ComparisonUIMixin
 from guided_ui import GuidedReviewMixin
+from help_ui import HelpUIMixin
 from home_ui import HomeUIMixin
 from stage1_coding_ui import Stage1CodingMixin
 from stage1_ui import Stage1UIMixin
@@ -88,7 +89,13 @@ def split_saved_paths(saved):
 
 
 class Application(
-    HomeUIMixin, GuidedReviewMixin, TranscriptUIMixin, ComparisonUIMixin, Stage1UIMixin, Stage1CodingMixin
+    HomeUIMixin,
+    HelpUIMixin,
+    GuidedReviewMixin,
+    TranscriptUIMixin,
+    ComparisonUIMixin,
+    Stage1UIMixin,
+    Stage1CodingMixin,
 ):
     def __init__(self, root):
         self.root, self.run, self.rows = root, None, []
@@ -139,6 +146,7 @@ class Application(
         for key in self.invalid_targets:
             self.vars[key].trace_add('write', lambda *args, key=key: self.clear_missing(key))
         self.init_home(settings.get('role', 'all'))
+        self.init_help(DATA_DIR)
         self.init_guided()
         self.init_transcripts(DATA_DIR / 'models')
         self.init_comparison()
@@ -155,7 +163,7 @@ class Application(
             + ' and '.join({'output': 'output folder', 'praat': 'Praat executable'}[k] for k in sorted(missing))
             + ' no longer exist'
             + ('s' if len(missing) == 1 else '')
-            + '. Choose again on the Prepare recording tab.'
+            + '. Choose again on the Prepare tab.'
         )
         self.detail = tk.StringVar(value='Select a candidate to hear its context and review its labels.')
         self.evidence = tk.StringVar(value='No automatic valence or arousal model is included in this release.')
@@ -172,38 +180,20 @@ class Application(
         )
         box = ttk.Frame(root, padding=10)
         box.pack(fill='both', expand=True)
-        ttk.Label(box, text='ADELA', style='Title.TLabel').pack(anchor='w')
+        header = ttk.Frame(box)
+        header.pack(fill='x')
+        header.columnconfigure(0, weight=1)
+        ttk.Label(header, text='ADELA', style='Title.TLabel').grid(row=0, column=0, sticky='w')
         ttk.Label(
-            box,
+            header,
             text='Prepare folders • inspect suggestions • review in Praat • export approved samples',
             style='Muted.TLabel',
-        ).pack(anchor='w', pady=(0, 7))
+        ).grid(row=1, column=0, sticky='w', pady=(0, 7))
+        self.make_help_link(header).grid(row=0, column=1, rowspan=2, sticky='e')
         self.tabs = ttk.Notebook(box)
         self.tabs.enable_traversal()  # Ctrl+Tab and Ctrl+Shift+Tab move between tabs
         self.tabs.pack(fill='both', expand=True)
-        (
-            self.home_tab,
-            self.prepare_tab,
-            self.batch_tab,
-            self.guided_tab,
-            self.review_tab,
-            self.transcript_tab,
-            self.compare_tab,
-            self.stage1_tab,
-            self.coding_tab,
-        ) = [ttk.Frame(self.tabs, padding=theme.px(10)) for _ in range(9)]
-        for page, name in [
-            (self.home_tab, 'Start'),
-            (self.prepare_tab, 'Prepare recording'),
-            (self.batch_tab, 'Batch preparation'),
-            (self.guided_tab, 'Guided review'),
-            (self.review_tab, 'Review samples'),
-            (self.transcript_tab, 'Transcript'),
-            (self.compare_tab, 'Compare reviewers'),
-            (self.stage1_tab, 'Stage 1 blocks'),
-            (self.coding_tab, 'Stage 1 coding'),
-        ]:
-            self.tabs.add(page, text=name)
+        self.make_sections()
         self.make_home()
         self.make_menu()
         self.make_prepare()
@@ -214,9 +204,10 @@ class Application(
         self.make_comparison()
         self.make_stage1()
         self.make_stage1_coding()
+        self.attach_tips()
         if self.role.get() != 'all':
             self.apply_role()
-        self.tabs.select(self.home_tab)
+        self.show_page(self.home_tab)
         root.after_idle(lambda: theme.focus_first(self.home_tab))
         ttk.Label(box, textvariable=self.status, wraplength=theme.px(1180)).pack(fill='x', pady=(7, 0))
         for key in ('speaker', 'valence', 'arousal', 'start', 'end'):
@@ -406,7 +397,7 @@ class Application(
         ttk.Entry(opts, textvariable=self.vars['length'], width=10).pack(side='left')
         ttk.Label(
             page,
-            text='first = first excerpt of each recording; all = every consecutive chunk. Auto group uses NH/HA folder names.\nRefinement and CDS/ADS settings come from Prepare recording. Scan first to check the workload.',
+            text='first = first excerpt of each recording; all = every consecutive chunk. Auto group uses NH/HA folder names.\nRefinement and CDS/ADS settings come from Prepare > One recording. Scan first to check the workload.',
             wraplength=theme.px(1100),
         ).pack(anchor='w', pady=(0, 8))
         self.button_bar(
@@ -726,6 +717,8 @@ class Application(
                     continue
                 if self.handle_stage1_event(ev):
                     continue
+                if self.handle_help_event(ev):
+                    continue
                 if ev[0] == 'idle':
                     self.busy = False
                     self.prepare_button.state(['!disabled'])
@@ -807,7 +800,7 @@ class Application(
         self.dirty = False
         self.focused_index = None
         self.reload_impl()
-        self.tabs.select(self.guided_tab)
+        self.show_page(self.guided_tab)
         self.draft_notice()
 
     def reload(self):
@@ -1135,7 +1128,7 @@ class Application(
                 'Exclude interval',
                 f'Exclude candidate {number} ({row["start"]:.3f} to {row["end"]:.3f} s)?\n\n'
                 'Its labels are cleared and it leaves the review queue. Undo last change restores it, '
-                'and Show: Excluded on the Review samples tab lists excluded intervals.',
+                'and Show: Excluded on Review > Table and Praat lists excluded intervals.',
             ):
                 self.status.set('Exclusion cancelled. Nothing was changed.')
                 return
@@ -1359,7 +1352,7 @@ def main():
     parser.add_argument('--sync', metavar='RUN_FOLDER')
     parser.add_argument('--load', metavar='RUN_FOLDER')
     parser.add_argument('--pilot', action='store_true', help='Open the latest prepared pilot in this project')
-    parser.add_argument('--stage1', metavar='PROJECT', help='Open a Stage 1 project in the Stage 1 blocks tab')
+    parser.add_argument('--stage1', metavar='PROJECT', help='Open a Stage 1 project on the Supervisor tab')
     args = parser.parse_args()
     if args.prepare:
         print(
@@ -1400,7 +1393,7 @@ def main():
         root = tk.Tk()
         app = Application(root)
         if args.stage1:
-            app.tabs.select(app.stage1_tab)
+            app.show_page(app.stage1_tab)
             app.guard(lambda: app.stage1_load(args.stage1))
         elif args.load:
             app.guard(lambda: app.load_run(args.load))

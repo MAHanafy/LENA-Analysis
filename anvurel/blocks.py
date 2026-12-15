@@ -263,13 +263,13 @@ def load_index(project):
     try:
         meta = json.loads((project / META).read_text(encoding='utf-8'))
     except FileNotFoundError:
-        raise ValueError('This project has no block index yet. Choose Scan blocks.') from None
+        raise ValueError('This project has no block index yet. Choose Save settings and scan blocks.') from None
     if meta.get('settings_sha256') != stage1_settings.digest(settings):
         raise ValueError(
-            'The Stage 1 settings changed after the last scan. Choose Scan blocks to update the block list.'
+            'The Stage 1 settings changed after the last scan. Choose Save settings and scan blocks to update the block list.'
         )
     if core.digest(project / INDEX) != meta.get('index_sha256'):
-        raise ValueError(f'{INDEX} changed after the scan. Choose Scan blocks to rebuild it.')
+        raise ValueError(f'{INDEX} changed after the scan. Choose Save settings and scan blocks to rebuild it.')
     with (project / INDEX).open(newline='', encoding='utf-8') as f:
         rows = list(csv.DictReader(f))
     for row in rows:
@@ -284,7 +284,7 @@ def block_detail(row, settings):
         if index == row['block_index']:
             items = segments(block, low, high)
             if abs(automation.seconds(block.attrib['startTime']) - row['start_s']) > 0.01:
-                raise ValueError('The ITS file changed since the scan. Choose Scan blocks again.')
+                raise ValueError('The ITS file changed since the scan. Choose Save settings and scan blocks again.')
             number = 0
             for s in items:
                 s['duration'] = s['end'] - s['start']
@@ -293,7 +293,7 @@ def block_detail(row, settings):
                     number += 1
                 s['target_number'] = number if s['target'] else None
             if number != row['targets']:
-                raise ValueError('The ITS file changed since the scan. Choose Scan blocks again.')
+                raise ValueError('The ITS file changed since the scan. Choose Save settings and scan blocks again.')
             return items
     raise ValueError(f"Block {row['block_id']} was not found in {row['its_path']}.")
 

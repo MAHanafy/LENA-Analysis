@@ -1,11 +1,11 @@
 # LENA Acoustic and Interaction Analysis
 
-This repository contains a MATLAB analysis pipeline and the ANVUREL annotation application. Both work with paired LENA ITS and WAV recordings.
+This repository contains a MATLAB analysis pipeline and the ADELA annotation application. Both work with paired LENA ITS and WAV recordings.
 
 | Component | Purpose |
 | --- | --- |
 | [MATLAB pipeline](#run-the-analysis) | Extract AICM speech segments, classify directed interactions, calculate acoustic features, and merge recording results by subject |
-| [ANVUREL](anvurel/README.md) | Prepare draft annotations, review them in Praat, and export approved adult speech clips |
+| [ADELA](anvurel/README.md) | Prepare and review adult speech annotations, code Stage 1 blocks, and export approved clips |
 
 ## MATLAB requirements
 
@@ -123,15 +123,15 @@ assertSuccess(results)
 
 The checks cover configuration, recording discovery, interaction classification, acoustic conversions, loudness variability, grouped summaries, date import, empty outputs, and the earlier entry point.
 
-## ANVUREL annotation application
+## ADELA annotation application
 
-ANVUREL means Assisted Naturalistic Vocal Utterance Review and Emotion Labeling. Its guided screen presents one candidate at a time, with draft recovery and explicit approval. Timed transcripts connect text to audio, and reviewer comparison lists disagreements between independent annotations. A researcher assigns valence and arousal before exporting approved clips.
+ADELA (Adult-Directed and child-directed Emotion Labeling Assistant, formerly ANVUREL) is a Windows application for labeling adult speech in LENA recordings. Its guided screen presents one candidate at a time, with draft recovery and explicit approval. Stage 1 coding gives each coder their assigned blocks, blind or assisted, and reports agreement between coders. Timed transcripts connect text to audio, and reviewer comparison lists disagreements between independent annotations. A researcher assigns valence and arousal before exporting approved clips.
 
-![ANVUREL review interface with synthetic audio and example labels](anvurel/docs/images/guided.jpg)
+![ADELA review interface with synthetic audio and example labels](anvurel/docs/images/guided.jpg)
 
 This screenshot uses generated tones and artificial metadata. The labels demonstrate the interface.
 
-The [application guide](anvurel/README.md) includes installation steps, workflow screenshots, annotation rules, and output descriptions. Install Python 3.12 with Tcl/Tk and the Python launcher, run `setup.cmd` inside `anvurel`, then open `start.cmd`. The guide explains how to obtain and select Praat.
+The [ADELA README](anvurel/README.md) describes installation, and the [user guide](anvurel/docs/guide/README.md) explains every screen step by step. The same guide is installed with ADELA and opens with F1. To run from source, install Python 3.12 with Tcl/Tk and the Python launcher, run `setup.cmd` inside `anvurel`, then open `start.cmd`.
 
 Run the application checks from the repository folder:
 

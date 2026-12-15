@@ -52,7 +52,7 @@ class GuidedReviewMixin:
                 ('Load run', self.choose_run),
                 ('Previous', lambda: self.guided_next(-1)),
                 ('Next', self.guided_next),
-                ('Review list', lambda: self.tabs.select(self.review_tab)),
+                ('Review list', lambda: self.show_page(self.review_tab)),
                 ('Open in Praat', self.praat),
                 ('Finish and save Praat', self.finish_praat),
             ],

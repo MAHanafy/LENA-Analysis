@@ -28,6 +28,7 @@ FONTS = {
     'AnvSmall': (-1, 'normal'),
     'AnvBold': (0, 'bold'),
     'AnvCardTitle': (3, 'bold'),
+    'AnvLink': (0, 'normal'),
 }
 KEEP = {}
 SCALE = 1.0  # display pixels per 1/96 inch, set by apply()
@@ -78,6 +79,7 @@ def apply(root, size=DEFAULT_SIZE):
             tkfont.nametofont(name, root=root).configure(family='Segoe UI', size=size + offset, weight=weight)
         except tk.TclError:  # keep a reference: Tk deletes a named font when its Font object is collected
             KEEP[name] = tkfont.Font(root=root, name=name, family='Segoe UI', size=size + offset, weight=weight)
+    tkfont.nametofont('AnvLink', root=root).configure(underline=True)
     style = ttk.Style(root)
     if style.theme_use() != 'clam':
         style.theme_use('clam')
@@ -138,6 +140,43 @@ def apply(root, size=DEFAULT_SIZE):
         lightcolor=[('focus', SURFACE)],
         darkcolor=[('focus', SURFACE)],
     )
+    # A text link that acts as a button, such as Help for this screen. The focus draws its border.
+    style.configure(
+        'Link.TButton',
+        background=GROUND,
+        foreground=ACCENT,
+        bordercolor=GROUND,
+        lightcolor=GROUND,
+        darkcolor=GROUND,
+        font='AnvLink',
+        padding=(px(6), px(3)),
+    )
+    style.map(
+        'Link.TButton',
+        background=[('pressed', '#d5dce3'), ('active', '#e6edf3')],
+        foreground=[('active', ACCENT_ACTIVE)],
+        bordercolor=[('focus', ACCENT)],
+        lightcolor=[('focus', ACCENT)],
+        darkcolor=[('focus', ACCENT)],
+    )
+    style.configure(
+        'CardLink.TButton',
+        background=SURFACE,
+        foreground=ACCENT,
+        bordercolor=SURFACE,
+        lightcolor=SURFACE,
+        darkcolor=SURFACE,
+        font='AnvLink',
+        padding=(px(6), px(3)),
+    )
+    style.map(
+        'CardLink.TButton',
+        background=[('pressed', '#d5dce3'), ('active', '#e6edf3')],
+        foreground=[('active', ACCENT_ACTIVE)],
+        bordercolor=[('focus', ACCENT)],
+        lightcolor=[('focus', ACCENT)],
+        darkcolor=[('focus', ACCENT)],
+    )
     # A focused field gets a 2-pixel accent edge: the outer border plus the inner light line.
     field_focus = dict(bordercolor=[('focus', ACCENT)], lightcolor=[('focus', ACCENT)])
     style.configure('TEntry', fieldbackground=SURFACE, padding=px(3), bordercolor=FIELD_LINE)
@@ -172,6 +211,16 @@ def apply(root, size=DEFAULT_SIZE):
     style.configure('TNotebook', background=GROUND, bordercolor=LINE)
     style.configure('TNotebook.Tab', padding=(px(12), px(5)), background='#e3e8ed', **focus)
     style.map('TNotebook.Tab', background=[('selected', SURFACE)], foreground=[('selected', ACCENT)])
+    # The pages inside Prepare, Review and Supervisor: a lighter second row of tabs.
+    style.configure('Sub.TNotebook', background=GROUND, bordercolor=LINE, tabmargins=(0, 0, 0, 0))
+    style.configure(
+        'Sub.TNotebook.Tab', padding=(px(10), px(3)), background=GROUND, foreground=MUTED, bordercolor=LINE, **focus
+    )
+    style.map(
+        'Sub.TNotebook.Tab',
+        background=[('selected', SURFACE), ('active', '#e8eef4')],
+        foreground=[('selected', ACCENT), ('active', INK)],
+    )
     style.configure(
         'Treeview', rowheight=int(line * 1.5), fieldbackground=SURFACE, background=SURFACE, bordercolor=FIELD_LINE
     )
@@ -217,14 +266,13 @@ def keyboard(root):
 def focus_first(container, tries=20):
     """Put the keyboard focus on the first control inside a page, once the page is on screen."""
     try:
-        if not container.winfo_viewable():
-            if tries:
-                # scheduled on the window, which cancels its pending callbacks when it closes
-                container.winfo_toplevel().after(100, lambda: focus_first(container, tries - 1))
-            return
-        widget = container.tk_focusNext()
+        widget = container.tk_focusNext() if container.winfo_viewable() else None
         if widget is not None and str(widget).startswith(str(container) + '.'):
             widget.focus_set()
+        elif tries:
+            # Not on screen yet, or its controls are not mapped yet (a page inside a tab maps a moment later).
+            # Scheduled on the window, which cancels its pending callbacks when it closes.
+            container.winfo_toplevel().after(100, lambda: focus_first(container, tries - 1))
     except (tk.TclError, KeyError):
         pass
 
