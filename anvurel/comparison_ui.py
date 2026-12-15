@@ -5,6 +5,22 @@ from tkinter import filedialog, ttk
 
 import comparison
 import core
+import ui_text
+
+TIER_NAMES = {'speaker_speech': 'Speaker and listener', 'valence': 'Valence', 'arousal': 'Arousal'}
+TIER_FIELDS = {'speaker_speech': 'speaker', 'valence': 'valence', 'arousal': 'arousal'}
+
+
+def label_words(labels):
+    """Saved codes of one side, shown in the words used on every other screen."""
+    return ' / '.join(ui_text.show(TIER_FIELDS[tier], labels[tier]) if labels[tier] else '(empty)'
+                      for tier in core.TIERS)
+
+
+def summary_words(summary):
+    for tier, name in TIER_NAMES.items():
+        summary = summary.replace(tier, name.lower())
+    return summary
 
 
 class ComparisonUIMixin:
@@ -39,7 +55,7 @@ class ComparisonUIMixin:
         self.comparison_tree = self._comparison_table(page,
             ('span', 'issue', 'left', 'right', 'approval', 'summary'),
             ('Excerpt seconds', 'Difference', 'First labels', 'Second labels', 'Approvals', 'Details'),
-            (135, 155, 170, 170, 140, 330), height=8, expand=True)
+            (120, 120, 345, 345, 95, 250), height=8, expand=True)
         self.comparison_tree.bind('<Double-1>', lambda event: self.open_comparison_interval())
         ttk.Label(page, text='Select a difference to open its first review or hear the exact span. Reports leave both reviews unchanged.',
                   wraplength=1130).pack(anchor='w', pady=(6, 0))
@@ -82,19 +98,18 @@ class ComparisonUIMixin:
             self.comparison_entries = {item['id']: item for item in report['entries']}
             self.comparison_tree.delete(*self.comparison_tree.get_children())
             self.comparison_metrics.delete(*self.comparison_metrics.get_children())
-            names = {'speaker_speech': 'Speaker and speech', 'valence': 'Valence', 'arousal': 'Arousal'}
             for tier in core.TIERS:
                 metric = report['metrics']['tiers'][tier]
                 agreement = 'No known pairs' if metric['agreement'] is None else f'{100*metric["agreement"]:.1f}%'
-                self.comparison_metrics.insert('', 'end', iid=tier, values=(names[tier], agreement,
+                self.comparison_metrics.insert('', 'end', iid=tier, values=(TIER_NAMES[tier], agreement,
                     f'{metric["compared_seconds"]:.3f}', f'{metric["unknown_seconds"]:.3f}', f'{metric["missing_seconds"]:.3f}'))
-            labels = lambda data: ' / '.join(data['labels'][tier] or '(empty)' for tier in core.TIERS)
             kinds = {'label_disagreement': 'Labels differ', 'missing_annotation': 'Annotation missing',
                      'needs_review': 'Needs review', 'boundary_shift': 'Boundary shifted', 'boundary_unmatched': 'Boundary unmatched'}
             for item in report['entries']:
                 approved = ('Yes' if item['left']['approved'] else 'No') + ' / ' + ('Yes' if item['right']['approved'] else 'No')
                 self.comparison_tree.insert('', 'end', iid=item['id'], values=(f'{item["start"]:.3f} to {item["end"]:.3f}',
-                    kinds[item['kind']], labels(item['left']), labels(item['right']), approved, item['summary']))
+                    kinds[item['kind']], label_words(item['left']['labels']), label_words(item['right']['labels']), approved,
+                    summary_words(item['summary'])))
             if report['entries']:
                 self.comparison_tree.selection_set(report['entries'][0]['id'])
             boundary = report['metrics']['boundaries']

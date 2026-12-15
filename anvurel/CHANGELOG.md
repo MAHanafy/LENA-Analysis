@@ -2,7 +2,7 @@
 
 ## Version 3.1.0
 
-Every screen shows labels in the same words: Guided review, the Review samples table and its lists all read "FAN to child", "Neutral", "Low" where the table showed FAN-CDS, 0 and -1. Files keep the codes. The automatic suggestion is a sentence ("Suggested: FAN to child, based on LENA's turn code on this segment ...") instead of internal codes such as LENA_target and FANtoCHN. Stage 1 boundary and confidentiality buttons read "B0 fine" to "B3 unusable" and "not sensitive".
+Every screen shows labels in the same words: Guided review, the Review samples table, the Compare reviewers table and their lists all read "FAN to child", "Neutral", "Low" where the table showed FAN-CDS, 0 and -1. Files keep the codes. The automatic suggestion is a sentence ("Suggested: FAN to child, based on LENA's turn code on this segment ...") instead of internal codes such as LENA_target and FANtoCHN. Stage 1 boundary and confidentiality buttons read "B0 fine" to "B3 unusable" and "not sensitive".
 
 Waveforms in Guided review, Review samples, Stage 1 blocks and Stage 1 coding have a seconds axis, "target" and "context" labels (numbered targets in Stage 1), and a red playhead while audio plays.
 

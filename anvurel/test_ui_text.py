@@ -58,5 +58,14 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual([b.cget('text') for b in buttons], ['✓ Positive', 'Neutral'])
 
 
+class ComparisonWordsTests(unittest.TestCase):
+    def test_comparison_table_uses_words_and_tier_names(self):
+        import comparison_ui
+        labels = {'speaker_speech': 'FAN-CDS', 'valence': '+1', 'arousal': ''}
+        self.assertEqual(comparison_ui.label_words(labels), 'FAN to child / Positive / (empty)')
+        self.assertEqual(comparison_ui.summary_words('Different labels: speaker_speech, valence.'),
+                         'Different labels: speaker and listener, valence.')
+
+
 if __name__ == '__main__':
     unittest.main()

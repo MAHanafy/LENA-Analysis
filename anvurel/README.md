@@ -145,7 +145,7 @@ Transcript text remains a draft. Listen to confirm its words and timing. Import 
 
 Use separate copies of a prepared run for independent annotation. In **Compare reviewers**, select the two review folders and click **Compare reviews**. The excerpts must have identical audio checksums, source offsets, durations, and groups. Comparing a folder with itself is rejected.
 
-The comparison follows time spans rather than row numbers, so a split or shifted boundary does not shift every later label comparison. It lists label disagreements, missing annotations, unknown labels, and approvals still requiring review. Boundary matches are reported separately using a tolerance in seconds; the default is 0.05.
+The comparison follows time spans rather than row numbers, so a split or shifted boundary does not shift every later label comparison. It lists label disagreements, missing annotations, unknown labels, and approvals still requiring review. Labels appear in words, in the order speaker and listener / valence / arousal; the saved report keeps the codes. Boundary matches are reported separately using a tolerance in seconds; the default is 0.05.
 
 Agreement is the fraction of shared duration with matching known labels. Unknown and missing values are excluded from its denominator. Known draft labels are included, so the display also reports how much audio is approved by both reviewers. This is a description of agreement, not a measure of annotation accuracy. Missing reviewer IDs or shared IDs produce a warning about independence.
 
