@@ -1,4 +1,4 @@
-name: Build ANVUREL installer
+name: Build ADELA installer
 
 on:
   workflow_dispatch:
@@ -37,22 +37,22 @@ jobs:
         working-directory: anvurel
         run: |
           New-Item -ItemType Directory -Force installer/output | Out-Null
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/ANVUREL.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/ADELA.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         shell: pwsh
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $version = (Select-String -LiteralPath anvurel/installer/ANVUREL.iss -Pattern '#define AppVersion "(.+)"').Matches[0].Groups[1].Value
-          if (-not $version) { throw 'AppVersion not found in ANVUREL.iss' }
-          $name = "ANVUREL-Setup-$version.exe"
+          $version = (Select-String -LiteralPath anvurel/installer/ADELA.iss -Pattern '#define AppVersion "(.+)"').Matches[0].Groups[1].Value
+          if (-not $version) { throw 'AppVersion not found in ADELA.iss' }
+          $name = "ADELA-Setup-$version.exe"
           $installer = "anvurel/installer/output/$name"
           $checksum = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           "$checksum  $name" | Set-Content -LiteralPath "$installer.sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: ANVUREL-Windows-Installer
+          name: ADELA-Windows-Installer
           path: |
-            anvurel/installer/output/ANVUREL-Setup-*.exe
-            anvurel/installer/output/ANVUREL-Setup-*.exe.sha256
+            anvurel/installer/output/ADELA-Setup-*.exe
+            anvurel/installer/output/ADELA-Setup-*.exe.sha256
           if-no-files-found: error

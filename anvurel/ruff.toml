@@ -1,4 +1,4 @@
-# Lint and format settings for ANVUREL. CI runs `ruff check .` and `ruff format --check .`.
+# Lint and format settings for ADELA. CI runs `ruff check .` and `ruff format --check .`.
 line-length = 120
 target-version = "py312"
 extend-exclude = [".venv", "build", "dist", "installer/output"]

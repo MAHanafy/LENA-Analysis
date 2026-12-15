@@ -20,9 +20,9 @@ if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Se
 if not defined ISCC goto missing_inno
 
 if not exist installer\output mkdir installer\output
-"%ISCC%" installer\ANVUREL.iss
+"%ISCC%" installer\ADELA.iss
 if errorlevel 1 goto failed
-echo Installer created at installer\output\ANVUREL-Setup-2.5.0.exe
+echo Installer created at installer\output\ADELA-Setup-<version>.exe
 pause
 exit /b 0
 

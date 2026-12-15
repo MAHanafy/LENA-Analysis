@@ -1,5 +1,9 @@
 # Change history
 
+## Version 3.3.0
+
+The application is renamed ADELA (Adult-Directed and child-directed Emotion Labeling Assistant), formerly ANVUREL. The window, menus, help, program file, installer and Start menu shortcut use the new name. The installer updates an existing ANVUREL installation in place and removes its old program file and shortcuts. Saved settings, runs, logs and the speech model stay in `%LOCALAPPDATA%\ANVUREL`, so nothing needs to be moved. The source folder and branch keep the name `anvurel`.
+
 ## Version 3.2.1
 
 Keyboard and contrast. Buttons, fields, lists and checkboxes show a clear focus outline, and choice buttons a thicker one. Enter presses the focused button (Ctrl+Enter still approves), the arrow keys move between the choices of one label without choosing, Ctrl+Tab moves between tabs, Alt+F, Alt+V and Alt+H open the menus, and a list gets a current row when it receives the focus. Opening a tab from the start page puts the focus on its first control. The edges of fields, buttons and checkboxes are darker, to at least 3:1 against the background. A focused drop-down list no longer hides its value in white text. The keyboard shortcuts window lists the new keys.

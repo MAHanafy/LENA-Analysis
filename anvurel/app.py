@@ -1,4 +1,4 @@
-"""ANVUREL desktop annotation assistant with local batch automation."""
+"""ADELA desktop annotation assistant with local batch automation."""
 
 import argparse
 import json
@@ -34,6 +34,7 @@ BASE = Path(__file__).resolve().parent
 def data_dir():
     """Use writable per-user storage when running from the installer."""
     if getattr(sys, 'frozen', False):
+        # The data folder keeps the application's former name, so earlier work and settings carry over.
         root = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local')) / 'ANVUREL'
         root.mkdir(parents=True, exist_ok=True)
         return root
@@ -158,7 +159,7 @@ class Application(
         )
         self.detail = tk.StringVar(value='Select a candidate to hear its context and review its labels.')
         self.evidence = tk.StringVar(value='No automatic valence or arousal model is included in this release.')
-        root.title('ANVUREL Annotation Assistant ' + automation.VERSION)
+        root.title('ADELA ' + automation.VERSION)
         try:
             root.iconbitmap(default=str(BASE / 'assets' / 'anvurel.ico'))
         except tk.TclError:
@@ -171,7 +172,7 @@ class Application(
         )
         box = ttk.Frame(root, padding=10)
         box.pack(fill='both', expand=True)
-        ttk.Label(box, text='ANVUREL Annotation Assistant', style='Title.TLabel').pack(anchor='w')
+        ttk.Label(box, text='ADELA', style='Title.TLabel').pack(anchor='w')
         ttk.Label(
             box,
             text='Prepare folders • inspect suggestions • review in Praat • export approved samples',
@@ -245,7 +246,7 @@ class Application(
 
     def close(self):
         if self.praat_active():
-            self.show_info('Praat review', 'Finish and save the Praat session before closing ANVUREL.')
+            self.show_info('Praat review', 'Finish and save the Praat session before closing ADELA.')
             return
         self.cancel.set()
         if self.busy:
@@ -563,7 +564,7 @@ class Application(
         try:
             return action()
         except Exception as e:  # noqa: BLE001 - shown to the reviewer; unexpected errors are logged
-            self.show_error('ANVUREL', errors.describe(e))
+            self.show_error('ADELA', errors.describe(e))
             return None
 
     def work(self, task):
@@ -733,7 +734,7 @@ class Application(
                         return
                 elif ev[0] == 'error':
                     self.status.set(ev[1])
-                    self.show_error('ANVUREL', ev[1])
+                    self.show_error('ADELA', ev[1])
                 elif ev[0] == 'ready':
                     self.guard(lambda run=ev[1]: self.load_run(run))
                 elif ev[0] == 'scan':
@@ -1200,7 +1201,7 @@ class Application(
                 if not Path(self.vars['praat'].get()).is_file():
                     raise ValueError('Select your installed Praat executable before opening the editor.')
                 if core.running_praat_pids():
-                    raise ValueError('Close any existing Praat window before starting the ANVUREL review session.')
+                    raise ValueError('Close any existing Praat window before starting the ADELA review session.')
                 self.praat_backup = core.backup_annotations(self.run)
                 process = core.open_praat(self.vars['praat'].get(), self.run, row['start'], row['end'])
                 self.praat_process = process
@@ -1261,7 +1262,7 @@ class Application(
             self.status.set('Praat closed while the form has unsaved edits. Review them before reloading.')
             self.show_warning(
                 'Praat session ended',
-                f'Praat session script: {script}\n\nThe form has unsaved edits. ANVUREL kept them in place. Check the saved TextGrid before continuing.{backup}',
+                f'Praat session script: {script}\n\nThe form has unsaved edits. ADELA kept them in place. Check the saved TextGrid before continuing.{backup}',
             )
             return
         if confirmed:
@@ -1272,7 +1273,7 @@ class Application(
                 self.status.set('Praat save was reported, but the TextGrid could not be reloaded.')
                 self.show_warning(
                     'Praat save needs attention',
-                    f'Praat reported that it saved the TextGrid, but ANVUREL could not reload it: {errors.describe(error)}\n\nPraat session script: {script}{backup}',
+                    f'Praat reported that it saved the TextGrid, but ADELA could not reload it: {errors.describe(error)}\n\nPraat session script: {script}{backup}',
                 )
             return
         if changed:
@@ -1285,7 +1286,7 @@ class Application(
                 self.status.set('Praat closed without a save confirmation and the changed TextGrid needs attention.')
                 self.show_warning(
                     'Praat save needs attention',
-                    f'Praat closed without confirming the save. The TextGrid changed but ANVUREL could not reload it: {errors.describe(error)}\n\nPraat session script: {script}{backup}',
+                    f'Praat closed without confirming the save. The TextGrid changed but ADELA could not reload it: {errors.describe(error)}\n\nPraat session script: {script}{backup}',
                 )
                 return
         else:

@@ -151,7 +151,7 @@ class HomeUIMixin:
         ).pack(anchor='w', pady=(theme.px(6), 0))
         ttk.Label(
             page,
-            text=f'ANVUREL {automation.VERSION}  •  F1 opens the quick start  •  Help menu: shortcuts and About',
+            text=f'ADELA {automation.VERSION}  •  F1 opens the quick start  •  Help menu: shortcuts and About',
             style='Muted.TLabel',
         ).pack(anchor='w', side='bottom')
 
@@ -195,7 +195,7 @@ class HomeUIMixin:
         helpmenu.add_command(label='Quick start', accelerator='F1', command=self.show_quick_start)
         helpmenu.add_command(label='Keyboard shortcuts', command=self.show_shortcuts)
         helpmenu.add_separator()
-        helpmenu.add_command(label='About ANVUREL', command=self.show_about)
+        helpmenu.add_command(label='About ADELA', command=self.show_about)
         menu.add_cascade(label='Help', menu=helpmenu, underline=0)
         self.root.configure(menu=menu)
         self.menu = menu
@@ -241,7 +241,7 @@ class HomeUIMixin:
             text = ''
         if not text:
             text = 'The quick start file was not found. The README in the docs folder describes every screen.'
-        return self.text_window('ANVUREL quick start', text)
+        return self.text_window('ADELA quick start', text)
 
     def show_shortcuts(self):
         text = '\n'.join(f'{key}\t{action}' for key, action in SHORTCUTS)
@@ -251,11 +251,11 @@ class HomeUIMixin:
 
     def show_about(self):
         text = (
-            f'ANVUREL {automation.VERSION}\n'
-            'Assisted Naturalistic Vocal Utterance Review and Emotion Labeling\n\n'
+            f'ADELA {automation.VERSION}\n'
+            'Adult-Directed and child-directed Emotion Labeling Assistant (formerly ADELA)\n\n'
             'Annotation of adult speech in LENA recordings, with Praat review and Stage 1 coding.\n\n'
             'Recordings, labels and transcripts are processed on this computer and are not sent anywhere. '
             'The optional speech model is downloaded only after you allow it.\n\n'
             f'Python {sys.version.split()[0]}, Tk {self.root.tk.call("info", "patchlevel")}'
         )
-        return self.text_window('About ANVUREL', text, width=64, height=10)
+        return self.text_window('About ADELA', text, width=64, height=10)

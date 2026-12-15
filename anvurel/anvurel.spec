@@ -11,12 +11,12 @@ NUMBERS = tuple(int(x) for x in VERSION.split('.')) + (0,)
 VERSION_INFO = VSVersionInfo(
     ffi=FixedFileInfo(filevers=NUMBERS, prodvers=NUMBERS),
     kids=[StringFileInfo([StringTable('040904B0', [
-              StringStruct('FileDescription', 'ANVUREL Annotation Assistant'),
-              StringStruct('ProductName', 'ANVUREL'),
+              StringStruct('FileDescription', 'ADELA'),
+              StringStruct('ProductName', 'ADELA'),
               StringStruct('FileVersion', VERSION),
               StringStruct('ProductVersion', VERSION),
-              StringStruct('OriginalFilename', 'ANVUREL.exe'),
-              StringStruct('InternalName', 'ANVUREL')])]),
+              StringStruct('OriginalFilename', 'ADELA.exe'),
+              StringStruct('InternalName', 'ADELA')])]),
           VarFileInfo([VarStruct('Translation', [1033, 1200])])])
 datas, binaries, hiddenimports = [(str(ROOT / 'assets' / 'anvurel.ico'), 'assets')], [], []
 for package in ('parselmouth', 'faster_whisper', 'ctranslate2', 'av'):
@@ -43,7 +43,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='ANVUREL',
+    name='ADELA',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -59,5 +59,5 @@ coll = COLLECT(
     a.datas,
     strip=False,
     upx=True,
-    name='ANVUREL',
+    name='ADELA',
 )

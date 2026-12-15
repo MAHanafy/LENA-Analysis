@@ -538,7 +538,7 @@ def run(data, participants, out, jobs=1, progress=None):
         plots(out, blocks, recordings, hist, threshold_rows)
     by_group = Counter(r['group'] for r in recordings)
     log = [
-        f'Block statistics, ANVUREL {automation.VERSION}',
+        f'Block statistics, ADELA {automation.VERSION}',
         f'Started {started:%Y-%m-%d %H:%M:%S}',
         f'Finished {datetime.now():%Y-%m-%d %H:%M:%S}',
         f'Data: {data}',

@@ -1,4 +1,4 @@
-"""Draw the ANVUREL icon: a blue tile with a white waveform. Run from the anvurel folder to rebuild assets/anvurel.ico."""
+"""Draw the ADELA icon: a blue tile with a white waveform. Run from the anvurel folder to rebuild assets/anvurel.ico."""
 
 from pathlib import Path
 

@@ -1,4 +1,4 @@
-"""One visual theme for ANVUREL: colours, scalable fonts, primary buttons and clear choice states."""
+"""One visual theme for ADELA: colours, scalable fonts, primary buttons and clear choice states."""
 
 import tkinter as tk
 from tkinter import font as tkfont

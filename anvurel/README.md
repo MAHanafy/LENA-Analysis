@@ -1,10 +1,10 @@
-# ANVUREL
+# ADELA
 
-Assisted Naturalistic Vocal Utterance Review and Emotion Labeling
+Adult-Directed and child-directed Emotion Labeling Assistant. Formerly named ANVUREL; saved settings and work carry over.
 
-Version 3.2.1
+Version 3.3.0
 
-ANVUREL is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
+ADELA is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
 
 The application can process folders, suggest CDS or ADS labels from conversation metadata, and measure basic acoustic features. Valence and arousal are assigned by the reviewer. Audio processing runs locally.
 
@@ -14,7 +14,7 @@ The screenshots below show generated tones and artificial ITS metadata. Their la
 
 ![Start page with three paths: pilot review, Stage 1 coding and supervisor tools](docs/images/start.jpg)
 
-ANVUREL opens on a **Start** page with three paths: **Pilot review**, **Stage 1 coding**, and **Supervisor tools**. Each lists its steps and opens the right tab. **Show tabs for** hides the tabs a role does not use; a Stage 1 coder, for example, sees only **Stage 1 coding**. Hidden tabs keep their work, and the choice is saved for each Windows user. Choose **All tools** to see every tab again.
+ADELA opens on a **Start** page with three paths: **Pilot review**, **Stage 1 coding**, and **Supervisor tools**. Each lists its steps and opens the right tab. **Show tabs for** hides the tabs a role does not use; a Stage 1 coder, for example, sees only **Stage 1 coding**. Hidden tabs keep their work, and the choice is saved for each Windows user. Choose **All tools** to see every tab again.
 
 The **Help** menu opens the quick start (also F1), a list of keyboard shortcuts, and the version. The **View** menu and Ctrl+plus, Ctrl+minus and Ctrl+0 change the text size, which is saved for each Windows user. Text stays sharp on high-resolution displays at any Windows scaling. The blue button on each screen is the main action.
 
@@ -24,11 +24,11 @@ If something unexpected goes wrong, the message names the problem and a log file
 
 ## Installation
 
-For team use, get `ANVUREL-Setup-3.2.1.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
+For team use, get `ADELA-Setup-3.3.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ADELA creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
 
-The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ANVUREL saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
+The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ADELA saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
 
-To run from source instead, download the [ANVUREL branch](https://github.com/MAHanafy/LENA-Analysis/archive/refs/heads/anvurel.zip), install Python 3.12 with Tcl/Tk, pip, and the Python launcher, then run `setup.cmd` followed by `start.cmd` from the `anvurel` folder. Setup needs internet access. Install [Praat for Windows](https://www.fon.hum.uva.nl/praat/download_win.html) separately if you need its editor.
+To run from source instead, download the [source branch](https://github.com/MAHanafy/LENA-Analysis/archive/refs/heads/anvurel.zip), install Python 3.12 with Tcl/Tk, pip, and the Python launcher, then run `setup.cmd` followed by `start.cmd` from the `anvurel` folder. Setup needs internet access. Install [Praat for Windows](https://www.fon.hum.uva.nl/praat/download_win.html) separately if you need its editor.
 
 The standalone Praat program is used for manual editing. Preparation and acoustic analysis use the Praat engine supplied by Parselmouth. Each computer needs its own Python environment; run `setup.cmd` on that computer rather than copying an existing `.venv` folder. Setup installs the exact package versions listed in `constraints.txt`, the same versions the installer is built and tested with.
 
@@ -100,7 +100,7 @@ The three TextGrid tiers are `speaker_speech`, `valence`, and `arousal`. They sh
 
 Apply your study's coding protocol when assigning these values. FAN and MAN are adult speech classes imported from LENA metadata, rather than individual speaker identities. CDS means child directed speech; ADS means adult directed speech. CHN refers to the key child's vocalizations in the metadata.
 
-Use **Apply boundaries to all tiers** after entering start or end times. Shared neighboring boundaries move together, and the current form labels are saved with the change. Times are in seconds. If a change is refused, the message says why: start after end, outside the excerpt, or a move that would remove a neighbouring interval. **Exclude selected** asks for confirmation, then clears the interval's labels while retaining the audio and a TextGrid backup, and moves to the next candidate that still needs review. **Undo last change** restores an exclusion. If approval is refused, the message lists what is missing (reviewer ID, speaker and listener, valence, or arousal). When every candidate is approved or excluded, ANVUREL says so instead of starting again at the first candidate.
+Use **Apply boundaries to all tiers** after entering start or end times. Shared neighboring boundaries move together, and the current form labels are saved with the change. Times are in seconds. If a change is refused, the message says why: start after end, outside the excerpt, or a move that would remove a neighbouring interval. **Exclude selected** asks for confirmation, then clears the interval's labels while retaining the audio and a TextGrid backup, and moves to the next candidate that still needs review. **Undo last change** restores an exclusion. If approval is refused, the message lists what is missing (reviewer ID, speaker and listener, valence, or arousal). When every candidate is approved or excluded, ADELA says so instead of starting again at the first candidate.
 
 The **Interval** column numbers the candidates of the run 1, 2, 3 in time order. Excluded intervals keep their number. The selected candidate's TextGrid interval number, which export file names use, appears above the waveform.
 
@@ -122,16 +122,16 @@ An approval applies to the exact boundaries and labels that were reviewed. Chang
 
 Praat opens with the selected interval and the three annotation tiers. The example above uses generated audio.
 
-1. Save your work in any other Praat instance and close that instance before starting a review from ANVUREL.
+1. Save your work in any other Praat instance and close that instance before starting a review from ADELA.
 2. Select a candidate and click **Open selection in Praat**, or press **F6**.
-3. Correct the boundaries and labels in the editor. ANVUREL pauses its own editing, approval, and export controls while that session is open. Its Previous and Next controls can still navigate the Praat editor.
-4. Return to ANVUREL and click **Finish and save Praat**. This saves the TextGrid, confirms the save, closes the dedicated session, and reloads the annotations.
+3. Correct the boundaries and labels in the editor. ADELA pauses its own editing, approval, and export controls while that session is open. Its Previous and Next controls can still navigate the Praat editor.
+4. Return to ADELA and click **Finish and save Praat**. This saves the TextGrid, confirms the save, closes the dedicated session, and reloads the annotations.
 
-Recent Praat versions show a **Praat Trust window** when ANVUREL finishes the session, because the finish script writes a small confirmation file. Choose **Yes, I allow this script to perform the action that it requests**. Do not choose **Cancel**: Praat then stops the script partway, and the session can only be ended by closing Praat yourself. Do not choose the option that lets scripts control your computer; ANVUREL does not need it.
+Recent Praat versions show a **Praat Trust window** when ADELA finishes the session, because the finish script writes a small confirmation file. Choose **Yes, I allow this script to perform the action that it requests**. Do not choose **Cancel**: Praat then stops the script partway, and the session can only be ended by closing Praat yourself. Do not choose the option that lets scripts control your computer; ADELA does not need it.
 
 Praat may also report that the phonetic font is not available when the editor opens. This does not affect the annotations. Click **OK** to continue.
 
-Use **Finish and save Praat** to end an ANVUREL session. ANVUREL keeps a TextGrid recovery copy in the run's `history` folder before opening Praat. That copy is the TextGrid as it was before Praat opened, so it cannot restore edits that Praat never saved. If Praat closes by its own window controls, ANVUREL warns that edits may not have been saved and shows the Praat script and recovery file names. When the TextGrid changed, it reloads the file and asks you to check it. **Auto reload saved TextGrid** detects other external saves. If the tier boundaries differ, **Align to speaker tier** rebuilds the valence and arousal intervals from the speaker tier. It retains unambiguous labels, replaces conflicting labels with `?`, and keeps a backup.
+Use **Finish and save Praat** to end an ADELA session. ADELA keeps a TextGrid recovery copy in the run's `history` folder before opening Praat. That copy is the TextGrid as it was before Praat opened, so it cannot restore edits that Praat never saved. If Praat closes by its own window controls, ADELA warns that edits may not have been saved and shows the Praat script and recovery file names. When the TextGrid changed, it reloads the file and asks you to check it. **Auto reload saved TextGrid** detects other external saves. If the tier boundaries differ, **Align to speaker tier** rebuilds the valence and arousal intervals from the speaker tier. It retains unambiguous labels, replaces conflicting labels with `?`, and keeps a backup.
 
 In Praat, Shift plus drag moves boundaries that share a time across tiers. The application communicates with Praat through scripts and `--send` commands. This requires a Windows desktop session that permits communication between processes. Automated navigation and saving require a single Praat instance.
 
@@ -167,7 +167,7 @@ The rules use adult segments, child utterance times, conversation boundaries, wo
 
 An adult and child pair can support CDS. A pair from different adult classes can support ADS. If the evidence conflicts or is missing, the label stays unknown. Two FAN turns, or two MAN turns, do not establish that different people are speaking. Overlapping adult segments also retain unknown labels and an overlap flag.
 
-The rules adapt the repository's [`classify_interactions.m`](https://github.com/MAHanafy/LENA-Analysis/blob/anvurel/%2Blena/classify_interactions.m). ANVUREL considers all conversation types; the MATLAB extraction workflow uses AICM conversations. For comparisons, the Python function `interaction_suggestions(..., aicm_only=True)` can restrict suggestions to that scope.
+The rules adapt the repository's [`classify_interactions.m`](https://github.com/MAHanafy/LENA-Analysis/blob/anvurel/%2Blena/classify_interactions.m). ADELA considers all conversation types; the MATLAB extraction workflow uses AICM conversations. For comparisons, the Python function `interaction_suggestions(..., aicm_only=True)` can restrict suggestions to that scope.
 
 These suggestions are rules requiring review, with no calibrated confidence score. The evidence is saved in `suggestions.json`. The application includes no trained model for valence or arousal.
 
@@ -214,11 +214,11 @@ Exports are prepared in a temporary folder. The final export appears after all f
 
 The automated checks cover draft recovery, approval undo, playback speed and pitch, transcript offsets, comparison with deliberate disagreements, and the complete preparation to export workflow. They also check a 1000 by 700 window and reject stale audio or annotations. Local speech recognition has been exercised on a five minute recording. These checks establish software behavior; transcript accuracy, annotation agreement, and time savings still require assessment by researchers.
 
-Since version 2.4.1, running the automated checks on a computer where ANVUREL is used replaces the saved output folder and Praat path with temporary test folders. After running them, open ANVUREL and confirm both settings before preparing a run.
+Since version 2.4.1, running the automated checks on a computer where ADELA is used replaces the saved output folder and Praat path with temporary test folders. After running them, open ADELA and confirm both settings before preparing a run.
 
 ## Working with a team
 
-Each researcher can install ANVUREL on their own Windows computer, or use an installation on a shared computer. Keep source recordings in an agreed location and use separate run folders for independent raters. Choose an output folder covered by your institution's backup and data handling rules. The default local app data folder may not be backed up. The output folder and Praat path persist between app sessions for the current Windows user. If a saved folder or Praat executable no longer exists, the field starts blank with a note to choose it again. Reviewer IDs do not persist across restarts or run changes.
+Each researcher can install ADELA on their own Windows computer, or use an installation on a shared computer. Keep source recordings in an agreed location and use separate run folders for independent raters. Choose an output folder covered by your institution's backup and data handling rules. The default local app data folder may not be backed up. The output folder and Praat path persist between app sessions for the current Windows user. If a saved folder or Praat executable no longer exists, the field starts blank with a note to choose it again. Reviewer IDs do not persist across restarts or run changes.
 
 Use one active reviewer per run folder. A queue lock allows one preparation worker per batch, but the application has no shared account system or simultaneous annotation service. Reviewed folders and exports can be shared through your team's approved storage.
 
