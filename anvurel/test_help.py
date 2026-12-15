@@ -247,7 +247,8 @@ class HelpUITests(Fixture):
         a.home_buttons['Try a practice recording'].invoke()
         self.wait_for_run()
         self.assertEqual(a.current_page(), str(a.guided_tab))
-        self.assertTrue(str(a.run).startswith(str(self.root / 'practice' / 'runs')))
+        # Resolved, because a temporary folder can be given by its short 8.3 name.
+        self.assertTrue(Path(a.run).resolve().is_relative_to((self.root / 'practice' / 'runs').resolve()))
         self.assertEqual(len([r for r in a.rows if r['speaker_speech']]), 9)
         self.assertIn('generated tones', self.infos[-1])
         self.assertEqual(self.errors, [])
@@ -258,7 +259,7 @@ class HelpUITests(Fixture):
         self.assertEqual(self.errors, [])
         self.assertEqual(a.current_page(), str(a.coding_tab))
         self.assertEqual(a.coding_coder.get(), 'C01')
-        self.assertTrue(str(a.stage1_project).startswith(str(self.root / 'practice')))
+        self.assertTrue(Path(a.stage1_project).resolve().is_relative_to((self.root / 'practice').resolve()))
         self.assertGreater(len(a.coding_tree.get_children()), 0)
         labels = a.stage1_project / 'labels'
         labels.mkdir(exist_ok=True)
