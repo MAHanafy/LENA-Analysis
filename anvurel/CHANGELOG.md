@@ -1,5 +1,9 @@
 # Change history
 
+## Version 3.2.1
+
+Keyboard and contrast. Buttons, fields, lists and checkboxes show a clear focus outline, and choice buttons a thicker one. Enter presses the focused button (Ctrl+Enter still approves), the arrow keys move between the choices of one label without choosing, Ctrl+Tab moves between tabs, Alt+F, Alt+V and Alt+H open the menus, and a list gets a current row when it receives the focus. Opening a tab from the start page puts the focus on its first control. The edges of fields, buttons and checkboxes are darker, to at least 3:1 against the background. A focused drop-down list no longer hides its value in white text. The keyboard shortcuts window lists the new keys.
+
 ## Version 3.2.0
 
 ANVUREL opens on a Start page with three paths (pilot review, Stage 1 coding, supervisor tools), each listing its steps and opening the right tab. **Show tabs for** hides the tabs a role does not use and is saved per user. A menu bar adds File (start page, open run, exit), View (text size, tabs by role) and Help (quick start on F1, keyboard shortcuts, About).

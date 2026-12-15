@@ -48,6 +48,11 @@ SHORTCUTS = (
     ('F6', 'Open the selection in Praat'),
     ('Ctrl+plus / Ctrl+minus / Ctrl+0', 'Larger, smaller or default text'),
     ('F1', 'Quick start'),
+    ('Tab / Shift+Tab', 'Next or previous control'),
+    ('Ctrl+Tab / Ctrl+Shift+Tab', 'Next or previous tab'),
+    ('Arrow keys', 'Move between the choices of one label'),
+    ('Space or Enter', 'Press the button or choice that has the focus'),
+    ('Alt+F, Alt+V, Alt+H', 'Open the File, View or Help menu'),
 )
 
 
@@ -154,6 +159,7 @@ class HomeUIMixin:
         if str(page) not in self.tabs.tabs() or self.tabs.tab(page, 'state') == 'hidden':
             self.role.set('all')
         self.tabs.select(page)
+        self.root.after_idle(lambda: theme.focus_first(page))
 
     def apply_role(self):
         shown = set(visible_tabs(self.role.get()))
@@ -176,7 +182,7 @@ class HomeUIMixin:
         file.add_command(label='Open prepared run…', command=self.choose_run)
         file.add_separator()
         file.add_command(label='Exit', command=self.close)
-        menu.add_cascade(label='File', menu=file)
+        menu.add_cascade(label='File', menu=file, underline=0)
         view = tk.Menu(menu, tearoff=False)
         view.add_command(label='Larger text', accelerator='Ctrl+plus', command=lambda: self.change_text_size(1))
         view.add_command(label='Smaller text', accelerator='Ctrl+minus', command=lambda: self.change_text_size(-1))
@@ -184,13 +190,13 @@ class HomeUIMixin:
         view.add_separator()
         for key, name in ROLES.items():
             view.add_radiobutton(label='Tabs: ' + name, variable=self.role, value=key)
-        menu.add_cascade(label='View', menu=view)
+        menu.add_cascade(label='View', menu=view, underline=0)
         helpmenu = tk.Menu(menu, tearoff=False)
         helpmenu.add_command(label='Quick start', accelerator='F1', command=self.show_quick_start)
         helpmenu.add_command(label='Keyboard shortcuts', command=self.show_shortcuts)
         helpmenu.add_separator()
         helpmenu.add_command(label='About ANVUREL', command=self.show_about)
-        menu.add_cascade(label='Help', menu=helpmenu)
+        menu.add_cascade(label='Help', menu=helpmenu, underline=0)
         self.root.configure(menu=menu)
         self.menu = menu
         self.root.bind('<F1>', lambda event: self.show_quick_start())

@@ -1,5 +1,5 @@
 #define AppName "ANVUREL Annotation Assistant"
-#define AppVersion "3.2.0"
+#define AppVersion "3.2.1"
 #define AppExe "ANVUREL.exe"
 
 [Setup]

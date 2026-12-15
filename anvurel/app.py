@@ -178,6 +178,7 @@ class Application(
             style='Muted.TLabel',
         ).pack(anchor='w', pady=(0, 7))
         self.tabs = ttk.Notebook(box)
+        self.tabs.enable_traversal()  # Ctrl+Tab and Ctrl+Shift+Tab move between tabs
         self.tabs.pack(fill='both', expand=True)
         (
             self.home_tab,
@@ -215,6 +216,7 @@ class Application(
         if self.role.get() != 'all':
             self.apply_role()
         self.tabs.select(self.home_tab)
+        root.after_idle(lambda: theme.focus_first(self.home_tab))
         ttk.Label(box, textvariable=self.status, wraplength=theme.px(1180)).pack(fill='x', pady=(7, 0))
         for key in ('speaker', 'valence', 'arousal', 'start', 'end'):
             self.vars[key].trace_add('write', self.mark_dirty)

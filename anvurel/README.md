@@ -2,7 +2,7 @@
 
 Assisted Naturalistic Vocal Utterance Review and Emotion Labeling
 
-Version 3.2.0
+Version 3.2.1
 
 ANVUREL is a Windows desktop application for annotating adult speech in LENA recordings. It prepares audio excerpts, imports adult segments from ITS metadata, and creates a Praat TextGrid. A researcher checks the boundaries and labels before exporting clips.
 
@@ -18,11 +18,13 @@ ANVUREL opens on a **Start** page with three paths: **Pilot review**, **Stage 1 
 
 The **Help** menu opens the quick start (also F1), a list of keyboard shortcuts, and the version. The **View** menu and Ctrl+plus, Ctrl+minus and Ctrl+0 change the text size, which is saved for each Windows user. Text stays sharp on high-resolution displays at any Windows scaling. The blue button on each screen is the main action.
 
+Everything can be done from the keyboard. Tab and Shift+Tab move between controls, and the control with the focus has a clear outline. Enter or Space presses the focused button; the arrow keys move between the choices of one label, and Space or Enter chooses. Ctrl+Tab moves between tabs, and Alt+F, Alt+V and Alt+H open the menus. Text and the edges of fields meet the WCAG AA contrast levels. Screen readers cannot read the controls, because the toolkit does not expose them to Windows.
+
 If something unexpected goes wrong, the message names the problem and a log file, `%LOCALAPPDATA%\ANVUREL\logs\anvurel_errors.log`, that holds the details for the maintainer. Expected problems, such as a missing file, are explained in the message itself.
 
 ## Installation
 
-For team use, get `ANVUREL-Setup-3.2.0.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
+For team use, get `ANVUREL-Setup-3.2.1.exe` from the project maintainer through the storage location approved by your institution. GitHub Actions artifacts are temporary build files and require GitHub access, so they are for maintainers rather than the medical team. Extract the installer ZIP and run the EXE. The package includes a `.sha256` checksum file; maintainers can compare it with PowerShell's `Get-FileHash -Algorithm SHA256` result before sharing. ANVUREL creates a Start menu shortcut and offers an optional desktop shortcut. Python does not need to be installed separately.
 
 The installer stores work locally under `%LOCALAPPDATA%\ANVUREL`. It does not include recordings, transcripts, or annotation results. It includes the local speech component. The selected speech model is downloaded only after a reviewer opts in. Praat is optional and must be installed separately for editor review. The installer is unsigned. Windows may show a "Windows protected your PC" message; if your institution allows it, choose **More info** and then **Run anyway**. Otherwise, ask IT to approve the installer first. ANVUREL saves the selected output folder and Praat path in its per-user settings file. It does not save the reviewer ID there.
 
