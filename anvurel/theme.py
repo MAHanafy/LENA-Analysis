@@ -182,6 +182,13 @@ def apply(root, size=DEFAULT_SIZE):
     return size
 
 
+class _Key:
+    """A plain key event, for moving within a group from code."""
+
+    def __init__(self, widget, state=0):
+        self.widget, self.state = widget, state
+
+
 def _press(event):
     """Enter activates the focused button, as on other Windows dialogs. Ctrl+Enter stays a window shortcut."""
     if not event.state & 0x4 and not event.widget.instate(['disabled']):
@@ -262,6 +269,7 @@ def choice_buttons(parent, variable, options, widgets=None, **pack):
             cursor='hand2',
         )
         button.caption, button.value = caption, value
+        button.move = lambda offset, b=button: step(_Key(b), offset)
         button.bind('<Left>', lambda e: step(e, -1))
         button.bind('<Up>', lambda e: step(e, -1))
         button.bind('<Right>', lambda e: step(e, 1))

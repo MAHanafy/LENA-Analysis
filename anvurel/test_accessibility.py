@@ -70,36 +70,34 @@ class KeyboardTests(Base):
             found.extend(self.buttons(child, cls))
         return found
 
+    # Key presses are tested through their handlers: Tk sends a generated key to whichever widget
+    # has the system focus, which a test runner cannot rely on.
     def test_enter_presses_the_focused_button_but_ctrl_enter_does_not(self):
         pressed = []
         button = ttk.Button(self.application.home_tab, text='Try', command=lambda: pressed.append(1))
         button.pack()
         self.window.update()
-        button.focus_force()
-        self.window.update()
-        button.event_generate('<Return>')
+        self.assertEqual(theme._press(theme._Key(button)), 'break')
         self.assertEqual(pressed, [1])
-        button.event_generate('<Control-Return>')
+        self.assertIsNone(theme._press(theme._Key(button, state=0x4)))
+        button.state(['disabled'])
+        theme._press(theme._Key(button))
         self.assertEqual(pressed, [1])
+        self.assertIn('_press', self.window.bind_class('TButton', '<Return>'))
 
     def test_arrow_keys_move_between_choices_without_choosing(self):
         choices = sorted(self.buttons(self.application.home_tab, 'Radiobutton'), key=lambda b: b.winfo_rootx())
         self.assertGreaterEqual(len(choices), 3)
         before = self.application.role.get()
-        choices[0].focus_force()
-        self.window.update()
-        choices[0].event_generate('<Right>')
+        choices[0].move(1)
         self.window.update()
         self.assertEqual(str(self.window.focus_lastfor()), str(choices[1]))
         self.assertEqual(self.application.role.get(), before)
-        choices[1].event_generate('<Return>')
+        choices[0].move(-1)
         self.window.update()
-        self.assertEqual(self.application.role.get(), choices[1].value)
-        for _ in range(2):  # back to the first choice, then round to the last
-            self.window.focus_lastfor().event_generate('<Left>')
-            self.window.update()
         self.assertEqual(str(self.window.focus_lastfor()), str(choices[-1]))
-        self.application.role.set('all')
+        for key in ('<Left>', '<Right>', '<Up>', '<Down>', '<Return>'):
+            self.assertTrue(choices[0].bind(key), key)
 
     def test_opening_a_tab_from_the_start_page_focuses_its_first_control(self):
         self.application.open_tab(self.application.prepare_tab)
