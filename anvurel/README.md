@@ -1,5 +1,7 @@
 # ADELA
 
+> **ADELA has moved to its own repository, [MAHanafy/ADELA](https://github.com/MAHanafy/ADELA), from version 3.4.2.** Releases, the user guide and all new changes are there. This folder is a frozen copy of version 3.4.1 and is no longer updated or built.
+
 Adult-Directed and child-directed Emotion Labeling Assistant. Formerly named ANVUREL; saved settings and work carry over.
 
 Version 3.4.1

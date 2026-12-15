@@ -125,6 +125,8 @@ The checks cover configuration, recording discovery, interaction classification,
 
 ## ADELA annotation application
 
+> ADELA now lives in its own repository, [MAHanafy/ADELA](https://github.com/MAHanafy/ADELA). The `anvurel/` folder here is a frozen copy of version 3.4.1 and is no longer updated or built.
+
 ADELA (Adult-Directed and child-directed Emotion Labeling Assistant, formerly ANVUREL) is a Windows application for labeling adult speech in LENA recordings. Its guided screen presents one candidate at a time, with draft recovery and explicit approval. Stage 1 coding gives each coder their assigned blocks, blind or assisted, and reports agreement between coders. Timed transcripts connect text to audio, and reviewer comparison lists disagreements between independent annotations. A researcher assigns valence and arousal before exporting approved clips.
 
 ![ADELA review interface with synthetic audio and example labels](anvurel/docs/images/guided.jpg)
