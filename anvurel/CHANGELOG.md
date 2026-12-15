@@ -1,5 +1,9 @@
 # Change history
 
+## Version 3.4.1
+
+The Stage 1 coding tab scrolls, so the coding form and **Submit and next target** can be reached on a small screen, such as a laptop. Use the mouse wheel or the scroll bar; pressing Tab scrolls to the next field. In a taller window the tab fills the window and the block lists grow, as before.
+
 ## Version 3.4.0
 
 Fewer tabs. The nine tabs are now five: **Start**, **Prepare** (One recording, Whole folder), **Review** (Guided review, Table and Praat, Transcript), **Stage 1 coding** and **Supervisor** (Stage 1 project, Compare reviewers). A tab's pages show as a second row of tabs. **Create assignment**, **Review queues** and **Agreement report** moved from the coding tab to **Supervisor > Stage 1 project**, so the coding tab holds only what a coder uses. With **Show tabs for**, a pilot reviewer sees Prepare and Review, and a coder sees Stage 1 coding. A saved choice carries over. Each path on the Start page has one main button and links for the other ways in, and its text wraps to the card, so nothing is cut off in a small window.

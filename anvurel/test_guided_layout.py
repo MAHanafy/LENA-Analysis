@@ -119,6 +119,49 @@ class GuidedLayoutTests(Fixture):
                         self.assert_fully_visible(widget)
         self.assertEqual(self.callbacks, [])
 
+    def test_coding_form_and_submit_can_be_reached_in_a_small_window(self):
+        a = self.application
+        self.root_window.geometry('1000x700+20+20')
+        a.show_page(a.coding_tab)
+        self.root_window.deiconify()
+        self.root_window.update()
+        scroll, content = a.coding_scroll, a.coding_page.master
+        self.assertGreater(content.winfo_height(), scroll.winfo_height())
+        submit = next(
+            w
+            for w in self.descendants(a.coding_page)
+            if str(w.cget('text') if 'text' in w.keys() else '') == 'Submit and next target'
+        )
+        notes = next(w for w in a.coding_widgets if isinstance(w, app.ttk.Entry))
+        # The mouse wheel over the form scrolls the tab.
+        scroll.yview_moveto(0)
+        self.root_window.update()
+        notes.master.event_generate('<MouseWheel>', delta=-120 * 5)
+        self.root_window.update()
+        self.assertGreater(scroll.yview()[0], 0)
+        # A field reached with Tab is scrolled into view.
+        scroll.yview_moveto(0)
+        self.root_window.update()
+        notes.event_generate('<FocusIn>')
+        self.root_window.update()
+        self.assert_fully_visible(notes)
+        scroll.yview_moveto(1.0)
+        self.root_window.update()
+        self.assert_fully_visible(submit)
+        self.assertEqual(self.callbacks, [])
+
+    def test_coding_lists_fill_a_window_that_is_tall_enough(self):
+        a = self.application
+        a.show_page(a.coding_tab)
+        self.root_window.deiconify()
+        for height in (700, 1000):
+            with self.subTest(height=height):
+                self.root_window.geometry(f'1000x{height}+20+20')
+                self.root_window.update()
+                scroll, content = a.coding_scroll, a.coding_page.master
+                self.assertEqual(content.winfo_height(), max(scroll.winfo_height(), a.coding_page.winfo_reqheight()))
+                self.assertEqual(a.coding_page.winfo_height(), content.winfo_height())
+
     def test_invalid_run_selection_retains_old_run_and_unsaved_form(self):
         a = self.application
         a.vars['valence'].set('+1')

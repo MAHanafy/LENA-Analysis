@@ -38,7 +38,7 @@ class Stage1CodingMixin:
         self.coding_row_labels = {}
 
     def make_stage1_coding(self):
-        page = self.coding_tab
+        page = self.coding_page = self._coding_scroll_area()
         top = ttk.Frame(page)
         top.pack(fill='x')
         ttk.Button(top, text='Open project', command=self.stage1_open).pack(side='left', padx=(0, 12))
@@ -78,10 +78,15 @@ class Stage1CodingMixin:
             side='right',
         )
         self.coding_target_tree.bind('<<TreeviewSelect>>', self.coding_select_target)
+        # Short lists by default leave room for the form on a laptop; they grow in a taller window.
+        for tree in (self.coding_tree, self.coding_target_tree):
+            tree.configure(height=5)
         self.coding_canvas = tk.Canvas(page, height='80p', background=theme.SURFACE, highlightthickness=0)
         self.coding_canvas.pack(fill='x', pady=3)
         self.coding_canvas.bind('<Configure>', lambda e: self.coding_draw())
-        ttk.Label(page, textvariable=self.coding_info, wraplength=theme.px(1150)).pack(anchor='w')
+        info = ttk.Label(page, textvariable=self.coding_info, wraplength=theme.px(1150))
+        info.pack(anchor='w')
+        self.coding_wrapped.append(info)
         sound = ttk.Frame(page)
         sound.pack(fill='x', pady=3)
         for text, command in (
@@ -147,13 +152,75 @@ class Stage1CodingMixin:
             var.trace_add('write', lambda *a, key=key: self.coding_clear_mark(key))
         for var in self.coding_reasons.values():
             var.trace_add('write', lambda *a: self.coding_clear_mark('boundary_reasons'))
-        ttk.Label(
+        tips = ttk.Label(
             page,
             text='Play the whole block first; the form unlocks after that. Addressee is required for gold-standard blocks. '
             'Do not write sensitive details in notes. Blind blocks show no LENA label or suggestion until you submit.',
             wraplength=theme.px(1150),
-        ).pack(anchor='w')
+        )
+        tips.pack(anchor='w')
+        self.coding_wrapped.append(tips)
+        self._coding_follow_focus_and_wheel(page)
         self.coding_lock(True)
+
+    def _coding_scroll_area(self):
+        """Put the coding tab in a scrolling area, so the form and Submit stay reachable on a short screen.
+
+        When the window is tall enough the area fills it and the block lists grow, as before.
+        """
+        scroll = self.coding_scroll = tk.Canvas(self.coding_tab, highlightthickness=0, borderwidth=0)
+        scroll.configure(background=theme.GROUND)
+        bar = ttk.Scrollbar(self.coding_tab, orient='vertical', command=scroll.yview)
+        bar.pack(side='right', fill='y')
+        scroll.pack(side='left', fill='both', expand=True)
+        scroll.configure(yscrollcommand=bar.set)
+        # The outer frame is at least as tall as the visible area, and taller when the content needs more room.
+        outer = ttk.Frame(scroll)
+        outer.columnconfigure(0, weight=1)
+        page = ttk.Frame(outer)
+        page.grid(row=0, column=0, sticky='nsew')
+        window = scroll.create_window((0, 0), window=outer, anchor='nw')
+        outer.bind('<Configure>', lambda event: scroll.configure(scrollregion=scroll.bbox('all')))
+        self.coding_wrapped = []
+
+        def resize(event):
+            scroll.itemconfigure(window, width=event.width)
+            outer.rowconfigure(0, minsize=event.height)
+            for label in self.coding_wrapped:
+                label.configure(wraplength=max(theme.px(240), event.width - theme.px(20)))
+
+        scroll.bind('<Configure>', resize)
+        return page
+
+    def _coding_follow_focus_and_wheel(self, page):
+        scroll = self.coding_scroll
+
+        def wheel(event):
+            scroll.yview_scroll(-int(event.delta / 120), 'units')
+
+        def show(event):
+            # Scroll a control reached with Tab into view.
+            widget, total = event.widget, page.master.winfo_height()
+            if total <= scroll.winfo_height():
+                return
+            top = widget.winfo_rooty() - page.master.winfo_rooty()
+            bottom = top + widget.winfo_height()
+            seen = scroll.canvasy(0)
+            if top < seen or bottom - top > scroll.winfo_height():
+                scroll.yview_moveto(top / total)
+            elif bottom > seen + scroll.winfo_height():
+                scroll.yview_moveto((bottom - scroll.winfo_height()) / total)
+
+        def bind(widget):
+            # Lists, boxes and fields keep their own wheel behaviour.
+            if not isinstance(widget, (ttk.Entry, ttk.Combobox, ttk.Treeview, ttk.Scrollbar)):
+                widget.bind('<MouseWheel>', wheel, add='+')
+            widget.bind('<FocusIn>', show, add='+')
+            for child in widget.winfo_children():
+                bind(child)
+
+        bind(page)
+        scroll.bind('<MouseWheel>', wheel, add='+')
 
     # State
 

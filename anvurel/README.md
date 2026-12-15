@@ -2,7 +2,7 @@
 
 Adult-Directed and child-directed Emotion Labeling Assistant. Formerly named ANVUREL; saved settings and work carry over.
 
-Version 3.4.0
+Version 3.4.1
 
 ADELA is a Windows desktop application that helps a research team label adult speech in LENA recordings. It prepares short excerpts, imports adult segments from the ITS file, suggests who was speaking to whom, plays each piece of speech, and records the team's labels and approvals. All audio processing stays on the computer.
 
@@ -44,7 +44,7 @@ The same guide is installed with ADELA and opens in your web browser without an 
 
 ## Install
 
-Get `ADELA-Setup-3.4.0.exe` from the person who maintains ADELA for your team, through the storage location your institution approves, and run it. Python is included. The installer is unsigned, so Windows may show **Windows protected your PC**; if your institution allows it, choose **More info** and then **Run anyway**, or ask IT to approve it first. Praat is optional and installed separately; ADELA uses it only for editing boundaries.
+Get `ADELA-Setup-3.4.1.exe` from the person who maintains ADELA for your team, through the storage location your institution approves, and run it. Python is included. The installer is unsigned, so Windows may show **Windows protected your PC**; if your institution allows it, choose **More info** and then **Run anyway**, or ask IT to approve it first. Praat is optional and installed separately; ADELA uses it only for editing boundaries.
 
 ADELA keeps its settings and logs under `%LOCALAPPDATA%\ANVUREL`. The installer contains no recordings, transcripts or results. See [Getting started](docs/guide/getting-started.md) for details.
 

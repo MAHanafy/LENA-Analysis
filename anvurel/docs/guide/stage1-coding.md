@@ -14,7 +14,7 @@ Your supervisor gives you a project folder and your coder ID. To practise first,
 
 ![The Stage 1 coding tab with a practice block selected, its numbered targets, the waveform and the coding form](../images/coding.jpg)
 
-The numbers in the picture match the steps below.
+The numbers in the picture match the steps below. On a small screen, such as a laptop, scroll down with the mouse wheel or the scroll bar at the right to reach the form and **Submit and next target**. Pressing Tab also scrolls to the next field.
 
 1. Select a block and choose **Play whole block**. Listen to the whole block before you label anything: it tells you who is talking and to whom. The form unlocks when the block starts playing.
 2. Select a numbered target. **Play target** plays it alone; **Play target with context** adds the context seconds before and after.
