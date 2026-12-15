@@ -120,6 +120,7 @@ class HomeUIMixin:
         ).pack(anchor='w', pady=(theme.px(2), theme.px(12)))
         cards = ttk.Frame(page)
         cards.pack(fill='x')
+        # Each path: title, description, steps, its main button, and links to the other ways in.
         paths = (
             (
                 'Pilot review',
@@ -129,11 +130,8 @@ class HomeUIMixin:
                     'Listen, label and approve on the Review tab',
                     'Export the approved clips',
                 ),
-                [
-                    ('Prepare a recording', lambda: self.open_tab(self.prepare_tab), 'accent'),
-                    ('Open a prepared run', self.choose_run),
-                ],
-                ('Try a practice recording', self.practice_recording),
+                ('Prepare a recording', lambda: self.open_tab(self.prepare_tab)),
+                (('Open a prepared run', self.choose_run), ('Try a practice recording', self.practice_recording)),
             ),
             (
                 'Stage 1 coding',
@@ -143,46 +141,46 @@ class HomeUIMixin:
                     'Play the block, then label each numbered target',
                     'Submit and go to the next target',
                 ),
-                [('Start coding', lambda: self.open_tab(self.coding_tab), 'accent')],
-                ('Practice coding with sample blocks', self.practice_stage1),
+                ('Start coding', lambda: self.open_tab(self.coding_tab)),
+                (('Practice coding with sample blocks', self.practice_stage1),),
             ),
             (
                 'Supervisor tools',
                 'Set up Stage 1 projects, prepare whole folders, and check agreement between coders and reviewers.',
                 ('Set up a project and assign coders', 'Prepare whole folders', 'Check agreement and compare reviews'),
-                [
-                    ('Stage 1 project', lambda: self.open_tab(self.stage1_tab), 'accent'),
-                    ('Whole folder', lambda: self.open_tab(self.batch_tab)),
+                ('Stage 1 project', lambda: self.open_tab(self.stage1_tab)),
+                (
+                    ('Prepare a whole folder', lambda: self.open_tab(self.batch_tab)),
                     ('Compare reviewers', lambda: self.open_tab(self.compare_tab)),
-                ],
-                None,
+                ),
             ),
         )
         self.home_buttons = {}
-        for column, (title, text, steps, buttons, link) in enumerate(paths):
+        for column, (title, text, steps, primary, links) in enumerate(paths):
             card = ttk.Frame(cards, style='Card.TFrame', padding=theme.px(16))
             card.grid(row=0, column=column, sticky='nsew', padx=(0 if column == 0 else theme.px(12), 0))
             cards.columnconfigure(column, weight=1, uniform='card')
             ttk.Label(card, text=title, style='CardTitle.TLabel').pack(anchor='w')
-            ttk.Label(card, text=text, style='Card.TLabel', wraplength=theme.px(330)).pack(
-                anchor='w', pady=(theme.px(4), theme.px(10))
-            )
+            wrapped = [ttk.Label(card, text=text, style='Card.TLabel', wraplength=theme.px(330))]
+            wrapped[0].pack(anchor='w', pady=(theme.px(4), theme.px(10)))
             for number, step in enumerate(steps, 1):
-                ttk.Label(card, text=f'{number}.  {step}', style='CardMuted.TLabel', wraplength=theme.px(330)).pack(
-                    anchor='w', pady=1
-                )
-            row = ttk.Frame(card, style='CardBody.TFrame')
-            row.pack(anchor='w', pady=(theme.px(14), 0))
-            for item in buttons:
-                label, command = item[0], item[1]
-                style = 'Accent.TButton' if len(item) > 2 else 'TButton'
-                button = ttk.Button(row, text=label, command=command, style=style)
-                button.pack(side='left', padx=(0, theme.px(6)))
+                label = ttk.Label(card, text=f'{number}.  {step}', style='CardMuted.TLabel', wraplength=theme.px(330))
+                label.pack(anchor='w', pady=1)
+                wrapped.append(label)
+            # Text wraps to the card, so nothing is cut off in a narrow window.
+            card.bind(
+                '<Configure>',
+                lambda event, labels=wrapped: [
+                    label.configure(wraplength=max(theme.px(120), event.width - theme.px(36))) for label in labels
+                ],
+            )
+            button = ttk.Button(card, text=primary[0], command=primary[1], style='Accent.TButton')
+            button.pack(anchor='w', pady=(theme.px(14), theme.px(4)))
+            self.home_buttons[primary[0]] = button
+            for label, command in links:
+                button = ttk.Button(card, text=label, command=command, style='CardLink.TButton')
+                button.pack(anchor='w', pady=(theme.px(2), 0))
                 self.home_buttons[label] = button
-            if link:
-                button = ttk.Button(card, text=link[0], command=link[1], style='CardLink.TButton')
-                button.pack(anchor='w', pady=(theme.px(8), 0))
-                self.home_buttons[link[0]] = button
         roles = ttk.Frame(page)
         roles.pack(anchor='w', pady=(theme.px(20), 0))
         ttk.Label(roles, text='Show tabs for', style='Strong.TLabel').pack(side='left', padx=(0, theme.px(8)))

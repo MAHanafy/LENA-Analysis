@@ -41,7 +41,7 @@ TIPS = {
     'Practice coding with sample blocks': 'Open a small Stage 1 project of generated tones to learn the coding form. '
     'Nothing you code there counts.',
     'Stage 1 project': 'Set up a Stage 1 project, scan its blocks and assign coders.',
-    'Whole folder': 'Prepare every recording in a folder.',
+    'Prepare a whole folder': 'Prepare every recording in a folder.',
     'Compare reviewers': 'Compare two independent reviews of the same excerpt.',
     'Help for this screen (F1)': 'Open the user guide at the page for this screen.',
     # Preparing

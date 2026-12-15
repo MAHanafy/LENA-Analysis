@@ -56,7 +56,10 @@ class Stage1CodingMixin:
         )
         self.coding_family_box.pack(side='left', padx=(0, 12))
         self.coding_family_box.bind('<<ComboboxSelected>>', lambda e: self.coding_refresh())
-        ttk.Label(top, textvariable=self.coding_status, wraplength=theme.px(700)).pack(side='left')
+        status = ttk.Label(top, textvariable=self.coding_status, wraplength=theme.px(700))
+        status.pack(side='left', fill='x', expand=True)
+        # Wrap the message in the room left beside the controls, so a narrow window does not cut it off.
+        status.bind('<Configure>', lambda e: status.configure(wraplength=max(theme.px(200), e.width - 4)))
         lists = ttk.Frame(page)
         lists.pack(fill='both', expand=True, pady=4)
         self.coding_tree = self._stage1_table(
